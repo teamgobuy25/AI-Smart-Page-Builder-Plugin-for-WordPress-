@@ -23,13 +23,13 @@ async function generateLayout(prompt, ajaxUrl) {
   try {
     return JSON.parse(text);
   } catch (e) {
-    console.error("Invalid response:", text);
-    throw new Error("Invalid server response");
+    console.error("Invalid JSON:", text);
+    throw new Error("Server returned invalid JSON");
   }
 }
 
 /**
- * RECURSIVE BLOCK RENDERER
+ * SAFE RECURSIVE BLOCK RENDERER
  */
 function renderBlock(block, index = 0) {
   if (!block) return null;
@@ -37,15 +37,24 @@ function renderBlock(block, index = 0) {
   const type = block.type;
   const inner = block.innerBlocks || [];
 
-  const baseStyle = {
-    padding: '12px',
-    border: '1px solid #ddd',
-    borderRadius: '8px',
-    marginBottom: '10px',
-    background: '#fafafa',
-  };
+  const wrap = (children, style = {}) => (
+    <div
+      key={index}
+      style={{
+        padding: 12,
+        marginBottom: 10,
+        borderRadius: 8,
+        border: '1px solid #e0e0e0',
+        background: '#fafafa',
+        ...style,
+      }}
+    >
+      {children}
+    </div>
+  );
 
   switch (type) {
+
     case 'core/heading':
       return (
         <h2 key={index} style={{ margin: '10px 0' }}>
@@ -55,65 +64,113 @@ function renderBlock(block, index = 0) {
 
     case 'core/paragraph':
       return (
-        <p key={index} style={{ lineHeight: 1.6 }}>
+        <p key={index} style={{ lineHeight: 1.6, color: '#444' }}>
           {block.attributes?.content}
         </p>
       );
 
+    /**
+     * GROUP (container block)
+     */
     case 'core/group':
-      return (
-        <div key={index} style={{ ...baseStyle, background: '#fff' }}>
+      return wrap(
+        <>
           <div style={{ fontSize: 11, color: '#0073aa', marginBottom: 8 }}>
             GROUP
           </div>
+          {inner.map((b, i) => renderBlock(b, i))}
+        </>,
+        { background: '#fff' }
+      );
+
+    /**
+     * COLUMNS (layout row)
+     */
+    case 'core/columns':
+      return wrap(
+        <div style={{ display: 'flex', gap: 10 }}>
+          {inner.map((col, i) => renderBlock(col, i))}
+        </div>,
+        { background: '#fff' }
+      );
+
+    /**
+     * COLUMN (single column inside columns)
+     */
+    case 'core/column':
+      return (
+        <div
+          key={index}
+          style={{
+            flex: 1,
+            padding: 10,
+            border: '1px dashed #ccc',
+            borderRadius: 6,
+            background: '#fff',
+          }}
+        >
           {inner.length > 0
             ? inner.map((b, i) => renderBlock(b, i))
-            : <em>No inner blocks</em>}
+            : <em style={{ fontSize: 12, color: '#999' }}>Empty column</em>}
         </div>
       );
 
-    case 'core/columns':
-      return (
-        <div key={index} style={{ ...baseStyle, display: 'flex', gap: '10px' }}>
-          {inner.map((col, i) => (
-            <div key={i} style={{ flex: 1 }}>
-              {renderBlock(col, i)}
-            </div>
-          ))}
-        </div>
-      );
-
+    /**
+     * BUTTONS CONTAINER
+     */
     case 'core/buttons':
       return (
-        <div key={index} style={{ display: 'flex', gap: '10px' }}>
-          {inner.map((btn, i) => (
-            <button
-              key={i}
-              style={{
-                padding: '10px 14px',
-                background: '#0073aa',
-                color: '#fff',
-                border: 'none',
-                borderRadius: 6,
-              }}
-            >
-              {btn.attributes?.content || 'Button'}
-            </button>
-          ))}
+        <div
+          key={index}
+          style={{
+            display: 'flex',
+            gap: 10,
+            marginTop: 10,
+          }}
+        >
+          {inner.map((btn, i) => renderBlock(btn, i))}
         </div>
       );
 
+    /**
+     * SINGLE BUTTON
+     */
+    case 'core/button':
+      return (
+        <button
+          key={index}
+          style={{
+            padding: '10px 14px',
+            background: '#0073aa',
+            color: '#fff',
+            border: 'none',
+            borderRadius: 6,
+            cursor: 'pointer',
+          }}
+        >
+          {block.attributes?.content || 'Button'}
+        </button>
+      );
+
+    /**
+     * IMAGE
+     */
     case 'core/image':
       return (
-        <div key={index}>
-          <img
-            src={block.attributes?.url || 'https://via.placeholder.com/600x300'}
-            alt=""
-            style={{ maxWidth: '100%', borderRadius: 8 }}
-          />
-        </div>
+        <img
+          key={index}
+          src={block.attributes?.url || 'https://via.placeholder.com/800x300'}
+          alt=""
+          style={{
+            maxWidth: '100%',
+            borderRadius: 8,
+          }}
+        />
       );
 
+    /**
+     * FALLBACK
+     */
     default:
       return (
         <div key={index} style={{ color: '#999', fontSize: 12 }}>
@@ -186,7 +243,8 @@ const AIBlueprintBuilder = () => {
               padding: 10,
               background: '#0073aa',
               color: '#fff',
-              border: 0
+              border: 0,
+              borderRadius: 6
             }}
           >
             {loading ? 'Generating...' : 'Generate'}
