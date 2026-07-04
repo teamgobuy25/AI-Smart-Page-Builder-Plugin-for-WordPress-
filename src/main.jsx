@@ -1,116 +1,225 @@
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom/client';
 
+/**
+ * API CALL
+ */
+async function generateLayout(prompt, ajaxUrl) {
+  const formData = new URLSearchParams();
+  formData.append('action', 'aib_generate_layout');
+  formData.append('prompt', prompt);
+  formData.append('nonce', window.aibSettings?.nonce || '');
+
+  const res = await fetch(ajaxUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: formData.toString(),
+  });
+
+  const text = await res.text();
+
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    console.error("Invalid response:", text);
+    throw new Error("Invalid server response");
+  }
+}
+
+/**
+ * RECURSIVE BLOCK RENDERER
+ */
+function renderBlock(block, index = 0) {
+  if (!block) return null;
+
+  const type = block.type;
+  const inner = block.innerBlocks || [];
+
+  const baseStyle = {
+    padding: '12px',
+    border: '1px solid #ddd',
+    borderRadius: '8px',
+    marginBottom: '10px',
+    background: '#fafafa',
+  };
+
+  switch (type) {
+    case 'core/heading':
+      return (
+        <h2 key={index} style={{ margin: '10px 0' }}>
+          {block.attributes?.content}
+        </h2>
+      );
+
+    case 'core/paragraph':
+      return (
+        <p key={index} style={{ lineHeight: 1.6 }}>
+          {block.attributes?.content}
+        </p>
+      );
+
+    case 'core/group':
+      return (
+        <div key={index} style={{ ...baseStyle, background: '#fff' }}>
+          <div style={{ fontSize: 11, color: '#0073aa', marginBottom: 8 }}>
+            GROUP
+          </div>
+          {inner.length > 0
+            ? inner.map((b, i) => renderBlock(b, i))
+            : <em>No inner blocks</em>}
+        </div>
+      );
+
+    case 'core/columns':
+      return (
+        <div key={index} style={{ ...baseStyle, display: 'flex', gap: '10px' }}>
+          {inner.map((col, i) => (
+            <div key={i} style={{ flex: 1 }}>
+              {renderBlock(col, i)}
+            </div>
+          ))}
+        </div>
+      );
+
+    case 'core/buttons':
+      return (
+        <div key={index} style={{ display: 'flex', gap: '10px' }}>
+          {inner.map((btn, i) => (
+            <button
+              key={i}
+              style={{
+                padding: '10px 14px',
+                background: '#0073aa',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 6,
+              }}
+            >
+              {btn.attributes?.content || 'Button'}
+            </button>
+          ))}
+        </div>
+      );
+
+    case 'core/image':
+      return (
+        <div key={index}>
+          <img
+            src={block.attributes?.url || 'https://via.placeholder.com/600x300'}
+            alt=""
+            style={{ maxWidth: '100%', borderRadius: 8 }}
+          />
+        </div>
+      );
+
+    default:
+      return (
+        <div key={index} style={{ color: '#999', fontSize: 12 }}>
+          Unsupported block: {type}
+        </div>
+      );
+  }
+}
+
+/**
+ * MAIN APP
+ */
 const AIBlueprintBuilder = () => {
   const [prompt, setPrompt] = useState('');
   const [layout, setLayout] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  const handleGenerateLayout = async (e) => {
+  const ajaxUrl = window.aibSettings?.ajaxUrl || '/wp-admin/admin-ajax.php';
+
+  const handleGenerate = async (e) => {
     e.preventDefault();
+
     if (!prompt.trim()) return;
+
     setLoading(true);
-
-    // Fetch variables natively from the global WordPress localized settings map
-    const ajaxUrl = window.aibSettings?.ajaxUrl || '/wp-admin/admin-ajax.php';
-    const nonce = window.aibSettings?.nonce || '';
-
-    const formData = new URLSearchParams();
-    formData.append('action', 'aib_generate_layout');
-    formData.append('prompt', prompt);
-    formData.append('nonce', nonce);
+    setError(null);
 
     try {
-      const res = await fetch(ajaxUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: formData.toString(),
-      });
-      const result = await res.json();
-      
+      const result = await generateLayout(prompt, ajaxUrl);
+
       if (result.success) {
         setLayout(result.data);
       } else {
-        alert(result.data?.message || 'Error processing layout payload.');
+        setError(result?.data?.message || 'Generation failed');
       }
-    } catch {
-      alert('Failed to connect to the WordPress core API gateway.');
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{ display: 'flex', height: '85vh', fontFamily: 'sans-serif', backgroundColor: '#f0f2f5', margin: '20px 0 0 0' }}>
-      
-      {/* Configuration Sidebar */}
-      <div style={{ width: '350px', backgroundColor: '#fff', borderRight: '1px solid #e0e0e0', padding: '25px', display: 'flex', flexDirection: 'column', gap: '20px', boxSizing: 'border-box' }}>
-        <div>
-          <h2 style={{ margin: '0 0 5px 0', fontSize: '20px', color: '#23282d' }}>AI Blueprint</h2>
-          <p style={{ color: '#666', fontSize: '13px', margin: 0, lineHeight: '1.4' }}>Describe your ideal layout to synthesize native WordPress block components instantly.</p>
-        </div>
+    <div style={{ display: 'flex', height: '85vh', fontFamily: 'sans-serif' }}>
 
-        <form onSubmit={handleGenerateLayout} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {/* SIDEBAR */}
+      <div style={{ width: 340, padding: 20, borderRight: '1px solid #ddd' }}>
+        <h2>AI Blueprint Builder</h2>
+
+        <form onSubmit={handleGenerate}>
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="e.g., A minimalist hero banner with a luxury dark background, golden headings, and an e-commerce item grid layout below it..."
-            style={{ width: '100%', height: '140px', padding: '12px', border: '1px solid #ccc', borderRadius: '8px', resize: 'none', boxSizing: 'border-box', fontFamily: 'inherit', fontSize: '13px' }}
+            placeholder="Describe your website..."
+            style={{
+              width: '100%',
+              height: 140,
+              padding: 10,
+              marginTop: 10
+            }}
           />
-          <button 
-            type="submit" 
-            disabled={loading} 
-            style={{ padding: '12px', backgroundColor: '#0073aa', color: '#fff', border: 'none', borderRadius: '6px', cursor: loading ? 'not-allowed' : 'pointer', fontWeight: 'bold', fontSize: '14px', opacity: loading ? 0.7 : 1 }}
+
+          <button
+            type="submit"
+            disabled={loading}
+            style={{
+              marginTop: 10,
+              width: '100%',
+              padding: 10,
+              background: '#0073aa',
+              color: '#fff',
+              border: 0
+            }}
           >
-            {loading ? 'Synthesizing Blueprint...' : 'Generate Layout Structure'}
+            {loading ? 'Generating...' : 'Generate'}
           </button>
         </form>
+
+        {error && (
+          <div style={{ color: 'red', marginTop: 10 }}>
+            {error}
+          </div>
+        )}
       </div>
 
-      {/* Preview Viewport Canvas */}
-      <div style={{ flex: 1, padding: '0 30px', overflowY: 'auto', boxSizing: 'border-box' }}>
-        <div style={{ backgroundColor: '#fff', minHeight: '100%', borderRadius: '12px', boxShadow: '0 4px 12px rgba(0,0,0,0.05)', padding: '40px', boxSizing: 'border-box' }}>
-          
-          {!layout || !layout.blocks ? (
-            <div style={{ textAlign: 'center', color: '#aaa', marginTop: '150px' }}>
-              <div style={{ fontSize: '40px', marginBottom: '10px' }}>📋</div>
-              <div>Your AI design blueprint is unassigned. Enter a description in the panel to begin rendering.</div>
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              <div style={{ fontSize: '14px', color: '#464b50', borderBottom: '1px dashed #ccd0d4', paddingBottom: '10px', marginBottom: '10px', fontWeight: '600' }}>
-                ✨ Generated Section Blocks ({layout.blocks.length})
-              </div>
-              {layout.blocks.map((block, i) => (
-                <div key={i} style={{ border: '2px dashed #0073aa33', padding: '24px', borderRadius: '8px', position: 'relative', backgroundColor: '#f9f9f9' }}>
-                  <span style={{ position: 'absolute', top: '-11px', left: '15px', backgroundColor: '#0073aa', color: '#fff', fontSize: '10px', padding: '2px 8px', borderRadius: '4px', fontWeight: 'bold' }}>
-                    {block.type || 'core/unknown'}
-                  </span>
-                  
-                  {block.type === 'core/heading' && (
-                    <h1 style={{ margin: 0, color: '#23282d' }}>{block.attributes?.content || 'Heading Placeholder'}</h1>
-                  )}
-                  {block.type === 'core/paragraph' && (
-                    <p style={{ margin: 0, color: '#555d66', lineHeight: '1.6' }}>{block.attributes?.content || 'Paragraph details content.'}</p>
-                  )}
-                  {block.type !== 'core/heading' && block.type !== 'core/paragraph' && (
-                    <div style={{ color: '#0073aa', fontSize: '13px', fontStyle: 'italic' }}>
-                      [Component block structure container for {block.type}]
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+      {/* PREVIEW */}
+      <div style={{ flex: 1, padding: 20, overflowY: 'auto' }}>
+        {!layout?.blocks ? (
+          <div style={{ opacity: 0.5 }}>No layout yet</div>
+        ) : (
+          <>
+            <h3>Generated Blocks ({layout.blocks.length})</h3>
 
-        </div>
+            {layout.blocks.map((block, i) =>
+              renderBlock(block, i)
+            )}
+          </>
+        )}
       </div>
-
     </div>
   );
 };
 
 const root = document.getElementById('aib-dashboard-root');
+
 if (root) {
   ReactDOM.createRoot(root).render(<AIBlueprintBuilder />);
 }
