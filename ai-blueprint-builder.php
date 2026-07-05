@@ -104,7 +104,7 @@ function aib_generate_layout()
      * Node Microservice
      */
     $response = wp_remote_post(
-'https://linking-responsible-superior-know.trycloudflare.com/api/blueprint/generate',
+'https://retrieve-nato-intermediate-should.trycloudflare.com/api/blueprint/generate',
         array(
             'timeout' => 90,
             'headers' => array(

@@ -113,8 +113,9 @@ function renderBlock(block, index = 0) {
         </div>
       );
 
-    /**
-     * 📦 COLUMN
+
+          /**
+     * 📦 COLUMN (NOW HANDLES SERVICE & FEATURE PICTURES)
      */
     case 'core/column':
       return (
@@ -127,9 +128,24 @@ function renderBlock(block, index = 0) {
             borderRadius: 6
           }}
         >
+          {/* Render individual column graphics if present */}
+          {block.attributes?.image && (
+            <img
+              src={block.attributes.image}
+              alt=""
+              style={{
+                width: '100%',
+                borderRadius: 6,
+                marginBottom: 10,
+                objectFit: 'cover',
+                maxHeight: '150px'
+              }}
+            />
+          )}
           {inner.map((b, i) => renderBlock(b, i))}
         </div>
       );
+      
 
     /**
      * 🔘 BUTTONS
@@ -148,8 +164,10 @@ function renderBlock(block, index = 0) {
         </div>
       );
 
-    /**
-     * 🔘 BUTTON
+
+
+        /**
+     * 🔘 BUTTON (UPDATED ATTRIBUTE ASSIGNMENT)
      */
     case 'core/button':
       return (
@@ -164,10 +182,12 @@ function renderBlock(block, index = 0) {
             cursor: 'pointer'
           }}
         >
-          {block.attributes?.content || 'Button'}
+          {/* FIX: Read from .text instead of .content, fallback securely to CTA phrasing */}
+          {block.attributes?.text || 'Get Started Now'}
         </button>
       );
-
+      
+        
     /**
      * ❌ CLEAN FALLBACK (NO MORE IMAGE SPAM)
      */
