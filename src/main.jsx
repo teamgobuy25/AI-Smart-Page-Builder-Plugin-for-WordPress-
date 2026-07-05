@@ -23,37 +23,19 @@ async function generateLayout(prompt, ajaxUrl) {
   try {
     return JSON.parse(text);
   } catch (e) {
-    console.error("Invalid JSON:", text);
-    throw new Error("Server returned invalid JSON");
+    throw new Error("Invalid server response");
   }
 }
 
 /**
- * SAFE RECURSIVE BLOCK RENDERER
+ * 🧠 RECURSIVE BLOCK RENDERER
  */
 function renderBlock(block, index = 0) {
   if (!block) return null;
 
-  const type = block.type;
   const inner = block.innerBlocks || [];
 
-  const wrap = (children, style = {}) => (
-    <div
-      key={index}
-      style={{
-        padding: 12,
-        marginBottom: 10,
-        borderRadius: 8,
-        border: '1px solid #e0e0e0',
-        background: '#fafafa',
-        ...style,
-      }}
-    >
-      {children}
-    </div>
-  );
-
-  switch (type) {
+  switch (block.type) {
 
     case 'core/heading':
       return (
@@ -70,32 +52,69 @@ function renderBlock(block, index = 0) {
       );
 
     /**
-     * GROUP (container block)
+     * 🧩 GROUP (NOW ALSO HANDLES IMAGES)
      */
     case 'core/group':
-      return wrap(
-        <>
-          <div style={{ fontSize: 11, color: '#0073aa', marginBottom: 8 }}>
-            GROUP
-          </div>
-          {inner.map((b, i) => renderBlock(b, i))}
-        </>,
-        { background: '#fff' }
+      return (
+        <div
+          key={index}
+          style={{
+            padding: 16,
+            border: '1px solid #e5e5e5',
+            borderRadius: 10,
+            marginBottom: 14,
+            background: '#fff'
+          }}
+        >
+
+          {/* 🖼️ IMAGE FROM ATTRIBUTES (NEW SYSTEM) */}
+          {block.attributes?.image && (
+            <img
+              src={block.attributes.image}
+              alt=""
+              style={{
+                width: '100%',
+                borderRadius: 8,
+                marginBottom: 12
+              }}
+            />
+          )}
+
+          {/* SECTION LABEL (optional debug) */}
+          {block.attributes?.section && (
+            <div style={{ fontSize: 11, color: '#0073aa', marginBottom: 8 }}>
+              {block.attributes.section.toUpperCase()}
+            </div>
+          )}
+
+          {/* CHILDREN */}
+          {inner.length > 0 ? (
+            inner.map((b, i) => renderBlock(b, i))
+          ) : (
+            <em style={{ color: '#aaa', fontSize: 12 }}>Empty section</em>
+          )}
+        </div>
       );
 
     /**
-     * COLUMNS (layout row)
+     * 🧱 COLUMNS
      */
     case 'core/columns':
-      return wrap(
-        <div style={{ display: 'flex', gap: 10 }}>
-          {inner.map((col, i) => renderBlock(col, i))}
-        </div>,
-        { background: '#fff' }
+      return (
+        <div
+          key={index}
+          style={{
+            display: 'flex',
+            gap: 12,
+            marginBottom: 12
+          }}
+        >
+          {inner.map((b, i) => renderBlock(b, i))}
+        </div>
       );
 
     /**
-     * COLUMN (single column inside columns)
+     * 📦 COLUMN
      */
     case 'core/column':
       return (
@@ -105,18 +124,15 @@ function renderBlock(block, index = 0) {
             flex: 1,
             padding: 10,
             border: '1px dashed #ccc',
-            borderRadius: 6,
-            background: '#fff',
+            borderRadius: 6
           }}
         >
-          {inner.length > 0
-            ? inner.map((b, i) => renderBlock(b, i))
-            : <em style={{ fontSize: 12, color: '#999' }}>Empty column</em>}
+          {inner.map((b, i) => renderBlock(b, i))}
         </div>
       );
 
     /**
-     * BUTTONS CONTAINER
+     * 🔘 BUTTONS
      */
     case 'core/buttons':
       return (
@@ -125,15 +141,15 @@ function renderBlock(block, index = 0) {
           style={{
             display: 'flex',
             gap: 10,
-            marginTop: 10,
+            marginTop: 10
           }}
         >
-          {inner.map((btn, i) => renderBlock(btn, i))}
+          {inner.map((b, i) => renderBlock(b, i))}
         </div>
       );
 
     /**
-     * SINGLE BUTTON
+     * 🔘 BUTTON
      */
     case 'core/button':
       return (
@@ -145,7 +161,7 @@ function renderBlock(block, index = 0) {
             color: '#fff',
             border: 'none',
             borderRadius: 6,
-            cursor: 'pointer',
+            cursor: 'pointer'
           }}
         >
           {block.attributes?.content || 'Button'}
@@ -153,28 +169,19 @@ function renderBlock(block, index = 0) {
       );
 
     /**
-     * IMAGE
-     */
-    case 'core/image':
-      return (
-        <img
-          key={index}
-          src={block.attributes?.url || 'https://via.placeholder.com/800x300'}
-          alt=""
-          style={{
-            maxWidth: '100%',
-            borderRadius: 8,
-          }}
-        />
-      );
-
-    /**
-     * FALLBACK
+     * ❌ CLEAN FALLBACK (NO MORE IMAGE SPAM)
      */
     default:
       return (
-        <div key={index} style={{ color: '#999', fontSize: 12 }}>
-          Unsupported block: {type}
+        <div
+          key={index}
+          style={{
+            color: '#999',
+            fontSize: 12,
+            padding: 6
+          }}
+        >
+          Unsupported: {block.type}
         </div>
       );
   }
@@ -189,7 +196,9 @@ const AIBlueprintBuilder = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const ajaxUrl = window.aibSettings?.ajaxUrl || '/wp-admin/admin-ajax.php';
+  const ajaxUrl =
+    window.aibSettings?.ajaxUrl ||
+    '/wp-admin/admin-ajax.php';
 
   const handleGenerate = async (e) => {
     e.preventDefault();
@@ -205,10 +214,10 @@ const AIBlueprintBuilder = () => {
       if (result.success) {
         setLayout(result.data);
       } else {
-        setError(result?.data?.message || 'Generation failed');
+        setError('Generation failed');
       }
     } catch (err) {
-      setError(err.message);
+      setError('Request failed');
     } finally {
       setLoading(false);
     }
@@ -229,17 +238,15 @@ const AIBlueprintBuilder = () => {
             style={{
               width: '100%',
               height: 140,
-              padding: 10,
-              marginTop: 10
+              padding: 10
             }}
           />
 
           <button
-            type="submit"
             disabled={loading}
             style={{
-              marginTop: 10,
               width: '100%',
+              marginTop: 10,
               padding: 10,
               background: '#0073aa',
               color: '#fff',
@@ -252,7 +259,7 @@ const AIBlueprintBuilder = () => {
         </form>
 
         {error && (
-          <div style={{ color: 'red', marginTop: 10 }}>
+          <div style={{ marginTop: 10, color: 'red' }}>
             {error}
           </div>
         )}
@@ -266,9 +273,7 @@ const AIBlueprintBuilder = () => {
           <>
             <h3>Generated Blocks ({layout.blocks.length})</h3>
 
-            {layout.blocks.map((block, i) =>
-              renderBlock(block, i)
-            )}
+            {layout.blocks.map((b, i) => renderBlock(b, i))}
           </>
         )}
       </div>
