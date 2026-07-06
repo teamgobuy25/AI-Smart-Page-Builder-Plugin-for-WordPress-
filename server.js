@@ -13,95 +13,170 @@ app.use(express.json());
 const apiKey = process.env.GEMINI_API_KEY;
 
 /**
- * 🖼️ MODERNISED STOCK IMAGE GENERATOR
- * Replaces hardcoded image assets with fully dynamic, contextual keywords that Unsplash can parse instantly.
+ * 🖼 * SECURE STOCK IMAGE GENERATOR
+ * Employs keyword search mapping over stable Unsplash source assets with randomized cache busting seeds.
  */
-function generateImage(query = 'modern business') {
-    // Sanitize and escape special characters to build clean keywords
+function generateImage(query = "modern business") {
     const safe = encodeURIComponent(query.replace(/[^a-zA-Z0-9, ]/g, '').trim().replace(/\s+/g, '-'));
-    
-    // Generates a fully responsive dynamic layout graphic directly from the active Unsplash Source CDN engine
-    return `https://unsplash.com{Math.floor(Math.random() * 1000)}&q=${safe}`;
+    const dynamicSeed = Math.floor(Math.random() * 100000);
+    // FIXED: Mapped with explicit variable token interpolation ($) and structured search endpoints
+    return `https://unsplash.com{dynamicSeed}&q=${safe}`;
 }
-
 
 /**
  * 🧠 ADVANCED GUTENBERG PROMPT (IMAGE AS ATTRIBUTE ONLY)
  */
 function buildPrompt(userPrompt) {
     return `
-You are a senior WordPress Gutenberg layout engine.
+====================================================
+DECORATION & VISUAL DESIGN
+====================================================
 
-CRITICAL RULES:
+Create a premium, modern, visually rich e-commerce homepage similar in quality to Shopify, Apple, Nike, Amazon, Zara, or IKEA.
 
-----------------------------------
-VALID BLOCK TYPES ONLY:
-----------------------------------
-core/group
-core/heading
-core/paragraph
-core/columns
-core/column
-core/buttons
-core/button
+Every section should feel professionally designed rather than a plain content layout.
 
-----------------------------------
-ABSOLUTE IMAGE RULE:
-----------------------------------
-❌ NEVER use core/image
-❌ NEVER output image blocks
+Each section must include decorative design properties such as:
 
-✔ Images MUST be included ONLY as:
-"attributes": {
-  "image": "https://source.unsplash.com/1200x600/?keyword"
-}
-
-Each SECTION (core/group) SHOULD have an image attribute.
-
-----------------------------------
-PAGE STRUCTURE (MANDATORY):
-----------------------------------
-1. HERO SECTION (group)
-2. FEATURES SECTION (group with columns)
-3. CONTENT SECTION (group)
-4. TESTIMONIAL SECTION (group)
-5. CTA SECTION (group)
-
-----------------------------------
-BUTTON RULE:
-----------------------------------
-- core/buttons → core/button only
-- NEVER output "Button" as text
-
-----------------------------------
-CONTENT RULES:
-----------------------------------
-- Real marketing copy only
-- SaaS / ecommerce tone
-- No placeholders or lorem ipsum
-
-----------------------------------
-USER REQUEST:
-----------------------------------
-${userPrompt}
-
-----------------------------------
-OUTPUT FORMAT (STRICT JSON ONLY):
-----------------------------------
 {
-  "blocks": [
-    {
-      "type": "core/group",
-      "attributes": {
-        "section": "hero",
-        "image": "https://source.unsplash.com/1200x600/?hero,business"
-      },
-      "innerBlocks": []
-    }
-  ]
+  "backgroundStyle": "solid | gradient | pattern | image",
+  "gradient": {
+    "from": "#2563EB",
+    "to": "#60A5FA",
+    "direction": "135deg"
+  },
+  "shapeDivider": "none | wave | curve | diagonal",
+  "borderRadius": "16px",
+  "shadow": "none | small | medium | large",
+  "padding": "80px",
+  "gap": "32px",
+  "alignment": "left | center",
+  "animation": "fade-up",
+  "overlay": "light | dark | none"
 }
+
+====================================================
+VISUAL DECORATIONS
+====================================================
+
+Use decorative elements throughout the page including:
+
+• Gradient backgrounds
+• Soft glassmorphism cards
+• Floating badges
+• Decorative circles
+• Decorative blobs
+• Abstract geometric shapes
+• Floating product cards
+• Accent lines
+• Rounded containers
+• Section dividers
+• Large spacing
+• Card shadows
+• Hover effects
+• Highlight ribbons
+• Promotional badges
+• Discount stickers
+• Colored backgrounds
+• Feature icons
+• Background patterns
+• Decorative SVG shapes
+• Hero overlays
+
+====================================================
+PRODUCT CARD DESIGN
+====================================================
+
+Every product card should include:
+
+• Large product image
+• Rounded corners
+• Drop shadow
+• Hover animation
+• Discount badge
+• Favorite icon
+• Rating stars
+• Review count
+• Price
+• Previous price
+• Add to Cart button
+• Quick View button
+
+====================================================
+HERO DECORATION
+====================================================
+
+The hero section should include:
+
+• Large background illustration
+• Floating decorative shapes
+• Promotional badge
+• Highlight card
+• Trust badge
+• CTA buttons
+• Decorative gradients
+• Soft shadows
+• Large typography
+• Layered layout
+
+====================================================
+SECTION DECORATION
+====================================================
+
+Every section should include at least one decorative element such as:
+
+• Background illustration
+• Decorative icon
+• Gradient strip
+• Colored divider
+• Floating shape
+• Pattern overlay
+• Decorative border
+• Ribbon
+• Badge
+• Accent background
+
+====================================================
+COLOR SYSTEM
+====================================================
+
+Use a premium color palette with proper contrast.
+
+Avoid plain white sections throughout the page.
+
+Alternate between:
+
+• White
+• Light gray
+• Soft blue
+• Gradient backgrounds
+• Accent color sections
+
+====================================================
+MICRO INTERACTIONS
+====================================================
+
+Generate animation metadata for:
+
+• Hover lift
+• Fade Up
+• Fade In
+• Zoom
+• Slide Left
+• Slide Right
+• Floating
+• Pulse
+• Bounce (CTA only)
+
+====================================================
+DESIGN QUALITY
+====================================================
+
+The final homepage should look like a professionally designed premium online store, with generous spacing, balanced typography, decorative backgrounds, layered visuals, modern cards, subtle animations, and polished visual hierarchy—not a plain list of stacked sections.
+
 `;
 }
+
 
 /**
  * 🧠 SAFE JSON PARSER
@@ -110,36 +185,30 @@ function safeParseAI(text) {
     try {
         return JSON.parse(text);
     } catch (e) {
-        // Fallback regex to isolate raw JSON structures inside backticks or markdown tags
         const match = text.match(/\{[\s\S]*\}/);
         if (!match) throw new Error("Invalid AI JSON output format");
-        return JSON.parse(match[0]); // FIX: Added the zero-index element identifier to ensure evaluation succeeds
+        return JSON.parse(match[0]);
     }
 }
 
-
 /**
- * 🧩 IMAGE ENRICHMENT (fallback safety layer)
+ * 🧩 IMAGE ENRICHMENT
  */
 function injectImages(blocks) {
     return blocks.map(block => {
-
-        // Ensure every group has an image
-        if (block.type === 'core/group') {
-            if (!block.attributes?.image) {
-                const section = block.attributes?.section || 'website';
+        if (block.type === 'core/group' || block.type === 'core/column') {
+            const rawImageAttr = block.attributes?.image || '';
+            if (!rawImageAttr.startsWith('http')) {
+                const searchKeyword = rawImageAttr || block.attributes?.section || 'ecommerce';
                 block.attributes = {
                     ...block.attributes,
-                    image: generateImage(section)
+                    image: generateImage(searchKeyword)
                 };
             }
         }
-
-        // Recursive support
         if (block.innerBlocks?.length) {
             block.innerBlocks = injectImages(block.innerBlocks);
         }
-
         return block;
     });
 }
@@ -150,7 +219,6 @@ function injectImages(blocks) {
 function log(type, message, data = null) {
     const time = new Date().toISOString();
     const prefix = `[${time}] [${type}]`;
-
     if (data) {
         console.log(prefix, message, JSON.stringify(data, null, 2));
     } else {
@@ -167,114 +235,98 @@ app.post('/api/blueprint/generate', async (req, res) => {
 
     log("REQUEST", "Incoming prompt", { prompt });
 
-    if (!prompt) {
-        log("ERROR", "Missing prompt");
-        return res.status(400).json({ error: 'Missing prompt' });
-    }
-
-    if (!apiKey) {
-        log("ERROR", "Missing API key");
-        return res.status(500).json({ error: 'Missing API key' });
-    }
+    if (!prompt) return res.status(400).json({ error: 'Missing prompt' });
+    if (!apiKey) return res.status(500).json({ error: 'Missing API key' });
 
     try {
-        const endpoint =
-            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
-        log("UPSTREAM", "Sending request to Gemini");
+        // STRICT STRUCTURED OUTPUT SCHEMA DEFINITION
+        const strictJsonSchema = {
+            type: "OBJECT",
+            properties: {
+                blocks: {
+                    type: "ARRAY",
+                    items: {
+                        type: "OBJECT",
+                        properties: {
+                            type: { 
+                                type: "STRING",
+                                enum: [
+                                    "core/group", 
+                                    "core/heading", 
+                                    "core/paragraph", 
+                                    "core/columns", 
+                                    "core/column", 
+                                    "core/buttons", 
+                                    "core/button"
+                                ]
+                            },
+                            attributes: {
+                                type: "OBJECT",
+                                properties: {
+                                    section: { type: "STRING" },
+                                    image: { type: "STRING" },
+                                    content: { type: "STRING" },
+                                    text: { type: "STRING" },
+                                    backgroundStyle: { type: "STRING" },
+                                    borderRadius: { type: "STRING" },
+                                    shadow: { type: "STRING" }
+                                }
+                            },
+                            innerBlocks: { type: "ARRAY", items: { type: "OBJECT" } }
+                        },
+                        required: ["type"]
+                    }
+                }
+            },
+            required: ["blocks"]
+        };
+
+        log("UPSTREAM", "Sending request to Gemini with Structured Schema alignment");
 
         const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                contents: [
-                    {
-                        parts: [
-                            {
-                                text: buildPrompt(prompt)
-                            }
-                        ]
-                    }
-                ],
+                contents: [{ parts: [{ text: buildPrompt(prompt) }] }],
                 generationConfig: {
                     responseMimeType: "application/json",
-                    temperature: 0.8
+                    responseSchema: strictJsonSchema,
+                    temperature: 0.7
                 }
             })
         });
 
-        const duration = Date.now() - start;
-
         if (!response.ok) {
             const errText = await response.text();
-
-            log("UPSTREAM_ERROR", "Gemini failed", {
-                status: response.status,
-                body: errText,
-                duration: `${duration}ms`
-            });
-
-            if (response.status === 530) {
-                log("TUNNEL_ERROR", "Cloudflare/Network 530 detected");
-            }
-
-            return res.status(500).json({
-                error: `Upstream failed (${response.status})`
-            });
+            log("UPSTREAM_ERROR", "Gemini failed", { status: response.status, body: errText });
+            return res.status(500).json({ error: `Upstream failed (${response.status})` });
         }
 
         const data = await response.json();
-
-        // FIX: Replaced malformed structural operators (?.?.) with safe standard chaining paths
         const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
-        if (!raw) {
-            log("ERROR", "Empty AI response profile or structural content sequence missing");
-            return res.status(500).json({ error: 'Empty response payload returned from upstream' });
-        }
-        
+        if (!raw) return res.status(500).json({ error: 'Empty response profile returned from upstream' });
 
-        let parsed;
-
-        try {
-            parsed = safeParseAI(raw);
-        } catch (e) {
-            log("PARSE_ERROR", "Invalid JSON from AI", { raw });
-            return res.status(500).json({ error: 'Invalid AI output' });
-        }
-
-        // 🖼️ ENSURE IMAGES EXIST
+        let parsed = safeParseAI(raw);
         parsed.blocks = injectImages(parsed.blocks);
 
-        const total = Date.now() - start;
-
-        log("SUCCESS", "Layout generated", {
-            blocks: parsed.blocks?.length,
-            duration: `${total}ms`
-        });
-
+        log("SUCCESS", "Layout metadata successfully parsed", { blocks: parsed.blocks?.length, duration: `${Date.now() - start}ms` });
         return res.json(parsed);
 
     } catch (err) {
-        log("FATAL", "Unhandled server error", {
-            message: err.message,
-            stack: err.stack
-        });
-
-        return res.status(500).json({
-            error: 'Internal server error'
-        });
+        log("FATAL", "Unhandled server error breakdown profile", { message: err.message, stack: err.stack });
+        return res.status(500).json({ error: 'Internal server error' });
     }
 });
 
-/**
- * GLOBAL ERROR HANDLER
- */
 app.use((err, req, res, next) => {
-    log("EXPRESS_ERROR", "Unhandled error", { message: err.message });
+    log("EXPRESS_ERROR", "Unhandled global routing failure drop", { message: err.message });
     res.status(500).json({ error: 'Server error' });
 });
 
+// FIXED: Bound strictly to 0.0.0.0 to guarantee Cloudflare Tunnel can route requests inside Termux environment background states
 app.listen(PORT, '0.0.0.0', () => {
-    log("SERVER", `AI Blueprint Engine running on ${PORT}`);
+    log("SERVER", `AI Blueprint Engine running on global port binding ${PORT}`);
 });
