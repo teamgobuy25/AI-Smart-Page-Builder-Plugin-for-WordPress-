@@ -3,16 +3,16 @@ import ReactDOM from 'react-dom/client';
 
 /**
  * STATIC PHOTO DEFINITIONS
- * Decoupled from dynamic network engines to guarantee rendering durability.
+ * Use working image URLs instead of plain unsplash.com
  */
 const STATIC_IMAGES = {
-  hero: "https://unsplash.com",
-  services: "https://unsplash.com",
-  features: "https://unsplash.com",
-  testimonial: "https://unsplash.com",
-  cta: "https://unsplash.com",
-  footer: "https://unsplash.com",
-  columnDefault: "https://unsplash.com"
+  hero: "https://picsum.photos/1200/800?random=1",
+  services: "https://picsum.photos/1200/800?random=2",
+  features: "https://picsum.photos/1200/800?random=3",
+  testimonial: "https://picsum.photos/1200/800?random=4",
+  cta: "https://picsum.photos/1200/800?random=5",
+  footer: "https://picsum.photos/1200/800?random=6",
+  columnDefault: "https://picsum.photos/1200/800?random=7"
 };
 
 /**
@@ -31,7 +31,14 @@ async function generateLayout(prompt, ajaxUrl) {
   });
 
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+    // Try to get error body for better message
+    let errorText = '';
+    try {
+      errorText = await res.text();
+    } catch {
+      errorText = '';
+    }
+    throw new Error(`HTTP ${res.status}: ${errorText || ''}`);
   }
 
   const text = await res.text();
@@ -39,7 +46,7 @@ async function generateLayout(prompt, ajaxUrl) {
   try {
     return JSON.parse(text);
   } catch (e) {
-    throw new Error("Invalid server response format");
+    throw new Error(`Invalid server response format: ${text.slice(0, 200)}`);
   }
 }
 
@@ -47,173 +54,446 @@ async function generateLayout(prompt, ajaxUrl) {
  * 🧠 RECURSIVE BLOCK RENDERER
  * Processes WordPress layout hierarchies while respecting dynamic styling guidelines.
  */
-/**
- * 🧠 RECURSIVE BLOCK RENDERER (PRODUCTION-READY)
- * Normalizes e-commerce taxonomy tags and maps layout states to prevent empty unsupported blocks.
- */
 function renderBlock(block, key = '0', colors = {}) {
   if (!block || typeof block !== 'object') return null;
 
-  // 🧩 ADVANCED SEMANTIC TRANSLATION LAYER
-  // Intercepts and normalizes Gemini's layout tags into standard core Gutenberg modules
+  const attributes = block.attributes || {};
   const rawType = String(block.type || '').toLowerCase().trim();
-  
+
+  const section = attributes.section || "";
+
+  const inner = Array.isArray(block.innerBlocks)
+    ? block.innerBlocks.filter(Boolean)
+    : [];
+
+  /**
+   * IMAGE RESOLVER
+   * Uses picsum instead of deprecated source.unsplash.com
+   */
+  const resolveImage = (keyword, fallback = "ecommerce") => {
+    if (!keyword) {
+      return `https://picsum.photos/1200/800?random=${Math.floor(Math.random() * 1e6)}`;
+    }
+
+    if (keyword.startsWith("http")) {
+      // If it's already the Node-provided URL, use it directly
+      return keyword;
+    }
+
+    // Use picsum instead of unsplash source
+    return `https://picsum.photos/1200/800?random=${Math.floor(Math.random() * 1e6)}`;
+  };
+
+  /**
+   * DESIGN TOKENS
+   */
+  const designStyle = {
+    borderRadius:
+      attributes.borderRadius || "24px",
+
+    padding:
+      attributes.padding || "60px",
+
+    boxShadow:
+      attributes.shadow === "large"
+        ? "0 25px 50px rgba(0,0,0,.15)"
+        : attributes.shadow === "medium"
+          ? "0 15px 30px rgba(0,0,0,.10)"
+          : "0 5px 15px rgba(0,0,0,.05)",
+
+    background:
+      attributes.backgroundStyle === "gradient"
+        ? `linear-gradient(
+            135deg,
+            ${attributes.gradient?.from || "#2563eb"},
+            ${attributes.gradient?.to || "#60a5fa"}
+          )`
+        : colors.background || "#fff"
+  };
+
+  /**
+   * HERO SECTION
+   */
   if (
-    rawType === 'hero' || 
-    rawType === 'hero-section' || 
-    rawType === 'brand-story' || 
-    rawType === 'promo-banner' || 
-    rawType === 'promotional-banner' || 
-    rawType === 'cta-footer'
+    section === "hero" ||
+    rawType.includes("hero")
   ) {
-    block.type = 'core/group';
-    block.attributes = { section: 'hero', ...block.attributes };
-  } else if (
-    rawType === 'featured-categories' || 
-    rawType === 'product-grid' || 
-    rawType === 'features-grid' || 
-    rawType === 'new-arrivals'
-  ) {
-    block.type = 'core/group';
-    block.attributes = { section: 'features', ...block.attributes };
-  } else if (rawType === 'testimonials' || rawType === 'customer-testimonials') {
-    block.type = 'core/group';
-    block.attributes = { section: 'testimonial', ...block.attributes };
-  } else if (rawType === 'newsletter-signup' || rawType === 'cta') {
-    block.type = 'core/group';
-    block.attributes = { section: 'cta', ...block.attributes };
+
+    return (
+      <section
+        key={key}
+        style={{
+          ...designStyle,
+          minHeight:"500px",
+          color:"#fff",
+          position:"relative",
+          overflow:"hidden",
+          marginBottom:"40px"
+        }}
+      >
+
+        <div
+          style={{
+            position:"absolute",
+            inset:0,
+            background:
+              "linear-gradient(90deg,rgba(0,0,0,.55),transparent)"
+          }}
+        />
+
+        <div
+          style={{
+            position:"relative",
+            zIndex:2,
+            maxWidth:"700px"
+          }}
+        >
+
+          {attributes.badge && (
+            <span
+              style={{
+                background:"#fff",
+                color:"#2563eb",
+                padding:"8px 16px",
+                borderRadius:"30px",
+                fontWeight:700
+              }}
+            >
+              {attributes.badge}
+            </span>
+          )}
+
+          <h1
+            style={{
+              fontSize:"56px",
+              margin:"20px 0",
+              fontWeight:800
+            }}
+          >
+            {attributes.content ||
+             attributes.text ||
+             "Premium Collection"}
+          </h1>
+
+
+          {inner.map((child,i)=>
+            renderBlock(
+              child,
+              `${key}-${i}`,
+              colors
+            )
+          )}
+
+
+        </div>
+
+      </section>
+    );
   }
 
-  const inner = block.innerBlocks || [];
-  const currentSection = block.attributes?.section || 'hero';
 
-  // 🖼️ DYNAMIC IMAGE RESOLUTION
-  const imageKeyword = block.attributes?.image;
-  const isSafeString = typeof imageKeyword === 'string';
-  const resolvedGroupImage = isSafeString
-    ? (imageKeyword.startsWith('http') ? imageKeyword : `https://unsplash.com{key}`)
-    : STATIC_IMAGES[currentSection] || STATIC_IMAGES.hero;
+  /**
+   * PRODUCT GRID
+   */
+  if (
+    section === "product-grid" ||
+    section === "new-arrivals" ||
+    rawType.includes("product")
+  ){
 
-  switch (block.type) {
-    case 'core/heading':
+    return (
+      <section
+        key={key}
+        style={{
+          marginBottom:"50px"
+        }}
+      >
+
+        <h2>
+          {attributes.title ||
+           attributes.content ||
+           "Featured Products"}
+        </h2>
+
+        <div
+          style={{
+            display:"grid",
+            gridTemplateColumns:
+              "repeat(auto-fit,minmax(240px,1fr))",
+            gap:"24px"
+          }}
+        >
+
+        {
+          inner.length
+          ?
+          inner.map((product,i)=>
+            renderBlock(
+              product,
+              `${key}-${i}`,
+              colors
+            )
+          )
+
+          :
+
+          [1,2,3,4].map(i=>
+
+            <div
+              key={i}
+              style={{
+                background:"#fff",
+                borderRadius:"20px",
+                boxShadow:
+                  "0 10px 30px rgba(0,0,0,.08)",
+                overflow:"hidden"
+              }}
+            >
+
+              <img
+                src={resolveImage("product")}
+                style={{
+                  width:"100%",
+                  height:"220px",
+                  objectFit:"cover"
+                }}
+              />
+
+              <div style={{padding:"20px"}}>
+                <h3>
+                  Premium Product
+                </h3>
+
+                <strong>
+                  $99
+                </strong>
+
+              </div>
+
+            </div>
+
+          )
+        }
+
+        </div>
+
+      </section>
+    );
+  }
+
+
+  /**
+   * CATEGORY GRID
+   */
+  if (
+    section === "features" ||
+    section === "featured-categories"
+  ){
+
+    return (
+
+      <section
+        key={key}
+        style={{
+          padding:"40px 0"
+        }}
+      >
+
+      <div
+        style={{
+          display:"grid",
+          gridTemplateColumns:
+          "repeat(auto-fit,minmax(220px,1fr))",
+          gap:"24px"
+        }}
+      >
+
+      {
+        inner.map((item,i)=>
+
+          <div
+            key={i}
+            style={{
+              padding:"30px",
+              borderRadius:"24px",
+              background:"#f8fafc",
+              textAlign:"center",
+              boxShadow:
+              "0 10px 30px rgba(0,0,0,.05)"
+            }}
+          >
+
+            <img
+              src={resolveImage(
+                item.attributes?.image ||
+                "category"
+              )}
+              style={{
+                width:"100%",
+                height:"160px",
+                objectFit:"cover",
+                borderRadius:"16px"
+              }}
+            />
+
+            <h3>
+              {item.attributes?.content ||
+               "Category"}
+            </h3>
+
+          </div>
+
+        )
+      }
+
+      </div>
+
+      </section>
+    );
+  }
+
+
+  /**
+   * PROMO BANNER
+   */
+  if (
+    section === "promo-banner" ||
+    section === "promotional-banner"
+  ){
+
+    return (
+
+      <section
+        key={key}
+        style={{
+          padding:"50px",
+          borderRadius:"30px",
+          background:
+          "linear-gradient(135deg,#111827,#374151)",
+          color:"#fff",
+          marginBottom:"40px"
+        }}
+      >
+
+        <h2>
+          {attributes.content ||
+           "Special Offer"}
+        </h2>
+
+        {inner.map((child,i)=>
+          renderBlock(
+            child,
+            `${key}-${i}`,
+            colors
+          )
+        )}
+
+      </section>
+
+    );
+  }
+
+
+  /**
+   * NORMAL GUTENBERG BLOCKS
+   */
+  switch(block.type){
+
+    case "core/heading":
+
       return (
-        <h2 key={key} style={{ margin: '14px 0', color: colors.text || '#111', fontWeight: 700 }}>
-          {block.attributes?.content || block.attributes?.text || 'Premium Title Copy'}
+        <h2 key={key}>
+          {
+          attributes.content ||
+          attributes.text
+          }
         </h2>
       );
 
-    case 'core/paragraph':
+    case "core/paragraph":
+
       return (
-        <p key={key} style={{ lineHeight: 1.6, color: colors.text ? `${colors.text}dd` : '#444', marginBottom: 12 }}>
-          {block.attributes?.content || block.attributes?.text || 'Premium layout content block descriptive copy.'}
+        <p key={key}>
+          {
+          attributes.content ||
+          attributes.text
+          }
         </p>
       );
 
-    case 'core/group':
+    case "core/button":
+
       return (
-        <div
-          key={key}
-          style={{
-            padding: '28px',
-            border: '1px solid #e5e5e5',
-            borderRadius: 14,
-            marginBottom: 20,
-            background: colors.background || '#ffffff',
-            boxShadow: '0 4px 6px rgba(0,0,0,0.02)',
-            overflow: 'hidden'
-          }}
-        >
-          {block.attributes?.image && (
-            <img
-              src={resolvedGroupImage}
-              alt=""
-              style={{
-                width: '100%',
-                maxHeight: '280px',
-                objectFit: 'cover',
-                borderRadius: 8,
-                marginBottom: 16,
-                display: 'block',
-                backgroundColor: '#f5f5f5'
-              }}
-            />
-          )}
 
-          {block.attributes?.section && (
-            <div style={{ fontSize: 11, letterSpacing: '1px', color: colors.primary || '#0073aa', marginBottom: 12, fontWeight: 'bold' }}>
-              {block.attributes.section.toUpperCase()}
-            </div>
-          )}
 
-          {inner.length > 0 ? (
-            // FIXED: Dynamically passes down design tokens recursively into inner blocks layout nodes
-            inner.map((b, i) => renderBlock(b, `${key}-${i}`, colors))
-          ) : (
-            <em style={{ color: '#aaa', fontSize: 13 }}>Empty section spacing</em>
-          )}
-        </div>
-      );
-
-    case 'core/columns':
-      return (
-        <div key={key} style={{ display: 'flex', gap: 16, marginBottom: 16, flexWrap: 'wrap' }}>
-          {inner.map((b, i) => renderBlock(b, `${key}-${i}`, colors))}
-        </div>
-      );
-
-    case 'core/column':
-      return (
-        <div key={key} style={{ flex: 1, minWidth: '220px', padding: 16, border: '1px dashed #ddd', borderRadius: 8, background: '#fafafa' }}>
-          {block.attributes?.image && (
-            <img
-              src={STATIC_IMAGES.columnDefault || "https://unsplash.com"}
-              alt=""
-              style={{
-                width: '100%',
-                maxHeight: '140px',
-                objectFit: 'cover',
-                borderRadius: 6,
-                marginBottom: 12,
-                display: 'block',
-                backgroundColor: '#f0f0f0'
-              }}
-            />
-          )}
-          {inner.map((b, i) => renderBlock(b, `${key}-${i}`, colors))}
-        </div>
-      );
-
-    case 'core/buttons':
-      return (
-        <div key={key} style={{ display: 'flex', gap: 12, marginTop: 12, marginBottom: 12 }}>
-          {inner.map((b, i) => renderBlock(b, `${key}-${i}`, colors))}
-        </div>
-      );
-
-    case 'core/button':
-      return (
         <button
           key={key}
           style={{
-            padding: '12px 22px',
-            background: colors.primary || '#0073aa',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 6,
-            fontWeight: '600',
-            cursor: 'pointer'
+            padding:"14px 28px",
+            borderRadius:"30px",
+            background:
+            colors.primary || "#2563eb",
+            color:"#fff",
+            border:0,
+            fontWeight:700
           }}
         >
-          {block.attributes?.text || block.attributes?.content || 'Discover Collection'}
+
+        {
+        attributes.text ||
+        "Shop Now"
+        }
+
         </button>
+
+
+      );
+
+
+    case "core/group":
+
+      return (
+
+
+        <div
+          key={key}
+          style={{
+            ...designStyle,
+            marginBottom:"40px"
+          }}
+        >
+
+        {
+          attributes.image &&
+          typeof attributes.image === "string" &&
+          <img
+            src={resolveImage(attributes.image)}
+            style={{
+              width:"100%",
+              borderRadius:"20px"
+            }}
+          />
+        }
+
+        {
+        inner.map((child,i)=>
+          renderBlock(
+            child,
+            `${key}-${i}`,
+            colors
+          )
+        )
+        }
+
+        </div>
+
+
       );
 
     default:
-      return (
-        <div key={key} style={{ color: '#777', fontSize: 12, padding: 8, background: '#f5f5f5', border: '1px solid #ddd', borderRadius: 6, marginBottom: 10 }}>
-          <strong>Block Node:</strong> {block.type || 'Generic Content Layout Element'}
-        </div>
-      );
+
+      return null;
+
   }
 }
 
@@ -248,16 +528,40 @@ const AIBlueprintBuilder = () => {
     try {
       const result = await generateLayout(prompt, ajaxUrl);
 
-      if (result && result.blocks) {
+      // Handle both direct { blocks } and { success: true, data: { blocks } }
+      if (result && Array.isArray(result.blocks)) {
+        if (result.blocks.length === 0) {
+          setError("Server returned an empty layout (no blocks). Try a different prompt.");
+          setLayout(null);
+          setLoading(false);
+          return;
+        }
         setLayout(result);
       } else if (result && result.success && result.data) {
-        const layoutData = typeof result.data === 'string' ? JSON.parse(result.data) : result.data;
-        setLayout(layoutData);
+        const layoutData =
+          typeof result.data === 'string'
+            ? JSON.parse(result.data)
+            : result.data;
+
+        if (layoutData && Array.isArray(layoutData.blocks)) {
+          if (layoutData.blocks.length === 0) {
+            setError("Server returned an empty layout (no blocks). Try a different prompt.");
+            setLayout(null);
+            setLoading(false);
+            return;
+          }
+          setLayout(layoutData);
+        } else {
+          setError('Invalid layout data structure from server');
+          setLayout(null);
+        }
       } else {
         setError(result?.data || 'Generation process failed');
+        setLayout(null);
       }
     } catch (err) {
       setError(err.message || 'Connection failed');
+      setLayout(null);
     } finally {
       setLoading(false);
     }
@@ -287,10 +591,10 @@ const AIBlueprintBuilder = () => {
 
   return (
     <div style={{ display: 'flex', height: '85vh', fontFamily: 'sans-serif', background: '#f9f9f9', position: 'relative' }}>
-      
+
       {isMaximized && (
-        <div 
-          onClick={() => setIsMaximized(false)} 
+        <div
+          onClick={() => setIsMaximized(false)}
           style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.5)', zIndex: 999998, cursor: 'pointer' }}
         />
       )}
@@ -317,54 +621,54 @@ const AIBlueprintBuilder = () => {
       </div>
 
       {/* PREVIEW CANVAS */}
-{/* PREVIEW CANVAS */}
-<div style={canvasPanelStyle}>
-  {/* ACTION HEADER BAR */}
-  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #eee', paddingBottom: 10 }}>
-    <h3 style={{ margin: 0, color: '#23282d' }}>
-      {layout && Array.isArray(layout.blocks) ? `Generated Canvas Plan (${layout.blocks.length} Sections)` : 'Visual Canvas'}
-    </h3>
-    
-    {layout && Array.isArray(layout.blocks) && (
-      <button 
-        type="button"
-        onClick={() => setIsMaximized(!isMaximized)}
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px',
-          padding: '6px 12px',
-          background: '#f0f0f0',
-          border: '1px solid #ccc',
-          borderRadius: '4px',
-          cursor: 'pointer',
-          fontWeight: '600',
-          fontSize: '13px'
-        }}
-      >
-        {isMaximized ? <>🗗 Minimize Canvas</> : <>🗖 Maximize Canvas</>}
-      </button>
-    )}
-  </div>
+      <div style={canvasPanelStyle}>
+        {/* ACTION HEADER BAR */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #eee', paddingBottom: 10 }}>
+          <h3 style={{ margin: 0, color: '#23282d' }}>
+            {layout && Array.isArray(layout.blocks) ? `Generated Canvas Plan (${layout.blocks.length} Sections)` : 'Visual Canvas'}
+          </h3>
 
-  {/* INTERMEDIARY DISPLAY CONTROLS */}
-  <div style={{ flex: 1, overflowY: 'auto', paddingRight: isMaximized ? '10px' : '0' }}>
-    {/* FIXED: Defensive array type guarding guarantees your app can never crash here */}
-    {!layout || !Array.isArray(layout.blocks) || layout.blocks.length === 0 ? (
-      <div style={{ opacity: 0.5, textAlign: 'center', marginTop: 40 }}>
-        Enter a prompt in the sidebar to generate a live block layout.
+          {layout && Array.isArray(layout.blocks) && (
+            <button
+              type="button"
+              onClick={() => setIsMaximized(!isMaximized)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '6px 12px',
+                background: '#f0f0f0',
+                border: '1px solid #ccc',
+                borderRadius: '4px',
+                cursor: 'pointer',
+                fontWeight: '600',
+                fontSize: '13px'
+              }}
+            >
+              {isMaximized ? <>🗗 Minimize Canvas</> : <>🗖 Maximize Canvas</>}
+            </button>
+          )}
+        </div>
+
+        {/* INTERMEDIARY DISPLAY CONTROLS */}
+        <div style={{ flex: 1, overflowY: 'auto', paddingRight: isMaximized ? '10px' : '0' }}>
+          {!layout || !Array.isArray(layout.blocks) || layout.blocks.length === 0 ? (
+            error
+              ? <div style={{ color: "#dc3232", textAlign: "center", marginTop: 40 }}>{error}</div>
+              : <div style={{ opacity: 0.5, textAlign: "center", marginTop: 40 }}>
+                  Enter a prompt in the sidebar to generate a live block layout.
+                </div>
+          ) : (
+            <div style={{ maxWidth: isMaximized ? '1200px' : '800px', margin: '0 auto', transition: 'max-width 0.2s ease-in-out' }}>
+              {layout.blocks.map((b, i) => {
+                // Double check individual block structure safety inside loop execution boundaries
+                if (!b || typeof b !== 'object') return null;
+                return renderBlock(b, `root-block-${i}`, colors);
+              })}
+            </div>
+          )}
+        </div>
       </div>
-    ) : (
-      <div style={{ maxWidth: isMaximized ? '1200px' : '800px', margin: '0 auto', transition: 'max-width 0.2s ease-in-out' }}>
-        {layout.blocks.map((b, i) => {
-          // Double check individual block structure safety inside loop execution boundaries
-          if (!b || typeof b !== 'object') return null;
-          return renderBlock(b, `root-block-${i}`, colors);
-        })}
-      </div>
-    )}
-  </div>
-</div>
 
     </div>
   );

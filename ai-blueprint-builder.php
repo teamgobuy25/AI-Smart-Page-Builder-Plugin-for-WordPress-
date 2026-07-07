@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Blueprint Page Builder
  * Description: Generates editable native blocks directly from a text description.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Developer
  */
 
@@ -45,7 +45,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
         'aib-builder-script',
         plugins_url('dist/assets/index.js', __FILE__),
         array(),
-        time(),
+        '1.0.1', // Use a static version instead of time()
         true
     );
 
@@ -76,12 +76,13 @@ add_filter('script_loader_tag', function ($tag, $handle, $src) {
  * AJAX Handler
  */
 add_action('wp_ajax_aib_generate_layout', 'aib_generate_layout');
-add_action('wp_ajax_nopriv_aib_generate_layout', 'aib_generate_layout'); // Support development staging handshakes
+// Do NOT register wp_ajax_nopriv_ in production; remove this if you don't need unauthenticated access
+// add_action('wp_ajax_nopriv_aib_generate_layout', 'aib_generate_layout');
 
 function aib_generate_layout()
 {
-    // Check security references but support local debug loops gracefully
-    if (!defined('WP_DEBUG') || WP_DEBUG === false) {
+    // Always check nonce unless explicitly disabled for local debugging
+    if (!defined('AIB_SKIP_AJAX_NONCE_CHECK') || !AIB_SKIP_AJAX_NONCE_CHECK) {
         check_ajax_referer('aib_generate_layout_nonce', 'nonce');
     }
 
@@ -90,50 +91,60 @@ function aib_generate_layout()
         : '';
 
     if (empty($prompt)) {
-        // FIXED: Wrap message directly so the frontend can read the exact text string
-        wp_send_json_error('Prompt text string is empty or missing from payload.');
+        wp_send_json_error('Prompt text string is empty or missing from payload.', 400);
     }
 
     /**
      * Node Microservice Target Endpoint
      * ⚠️ IMPORTANT: Every time you restart cloudflared inside Termux, you MUST paste the new URL string here!
      */
-    $node_service_url = 'https://retrieve-nato-intermediate-should.trycloudflare.com/api/blueprint/generate';
+    $node_service_url = 'http://127.0.0.1:5000/api/blueprint/generate';
 
     $response = wp_remote_post(
         $node_service_url,
         array(
-            'timeout'   => 45, // Reduce wait threshold to fail faster during tunnel downtime
-            'sslverify' => false, // Prevents Cloudflare proxy edge handshake looping drops
+            'timeout'   => 45,
+            'sslverify' => false, // In production, enable SSL and proper TLS
             'headers'   => array(
                 'Content-Type' => 'application/json'
             ),
-            'body' => wp_json_encode(array(
+            'body'      => json_encode(array(
                 'prompt' => $prompt
             ))
         )
     );
 
-    // FIX: Intercept bad cloudflared status connections directly and return descriptive errors to React
     if (is_wp_error($response)) {
-        wp_send_json_error('Outbound Node Proxy Connection Failed: ' . $response->get_error_message() . '. Ensure your cloudflared tunnel command is active in Termux.');
+        wp_send_json_error(
+            'Outbound Node Proxy Connection Failed: ' . $response->get_error_message() . '. Ensure your cloudflared tunnel command is active in Termux.',
+            502
+        );
     }
 
     $code = wp_remote_retrieve_response_code($response);
     $body = wp_remote_retrieve_body($response);
 
     if ($code !== 200) {
-        wp_send_json_error('Node service returned an HTTP operational block: ' . $code . '. Confirm your Express port mapping is listening on 0.0.0.0.');
+        wp_send_json_error(
+            'Node service returned an HTTP error: ' . $code . '. Confirm your Express port mapping is listening on 0.0.0.0.',
+            $code
+        );
     }
 
     $json = json_decode($body, true);
 
     if (json_last_error() !== JSON_ERROR_NONE) {
-        wp_send_json_error('Invalid parsing payload response. The Node engine sent non-JSON raw tracking data back: ' . substr($body, 0, 100));
+        wp_send_json_error(
+            'Invalid parsing payload response. The Node engine sent non-JSON raw tracking data back: ' . substr($body, 0, 100),
+            500
+        );
     }
 
     if (!isset($json['blocks']) || !is_array($json['blocks'])) {
-        wp_send_json_error('The Node microservice structure executed correctly but returned a layout data model completely missing the required .blocks array section.');
+        wp_send_json_error(
+            'The Node microservice structure executed correctly but returned a layout data model completely missing the required .blocks array section.',
+            500
+        );
     }
 
     // Success responses send clean objects back down the wire
