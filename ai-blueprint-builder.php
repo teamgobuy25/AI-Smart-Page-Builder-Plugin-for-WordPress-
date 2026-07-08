@@ -2,7 +2,7 @@
 /**
  * Plugin Name: AI Blueprint Page Builder
  * Description: Generates editable native blocks directly from a text description.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: Developer
  */
 
@@ -45,7 +45,7 @@ add_action('admin_enqueue_scripts', function ($hook) {
         'aib-builder-script',
         plugins_url('dist/assets/index.js', __FILE__),
         array(),
-        '1.0.1', // Use a static version instead of time()
+        '1.0.2',
         true
     );
 
@@ -103,7 +103,7 @@ function aib_generate_layout()
     $response = wp_remote_post(
         $node_service_url,
         array(
-            'timeout'   => 45,
+            'timeout'   => 150,
             'sslverify' => false, // In production, enable SSL and proper TLS
             'headers'   => array(
                 'Content-Type' => 'application/json'
@@ -140,9 +140,11 @@ function aib_generate_layout()
         );
     }
 
-    if (!isset($json['blocks']) || !is_array($json['blocks'])) {
+    // New behavior: Node returns { code: "..." } instead of { blocks: [...] }
+    // We accept any valid response structure and forward it as-is.
+    if (!isset($json) || !is_array($json)) {
         wp_send_json_error(
-            'The Node microservice structure executed correctly but returned a layout data model completely missing the required .blocks array section.',
+            'The Node microservice responded with an invalid or missing JSON payload.',
             500
         );
     }

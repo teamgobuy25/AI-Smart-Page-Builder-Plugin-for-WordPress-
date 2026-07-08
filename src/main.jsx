@@ -1,522 +1,32 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 
-/**
- * STATIC PHOTO DEFINITIONS
- * Use working image URLs instead of plain unsplash.com
- */
-const STATIC_IMAGES = {
-  hero: "https://picsum.photos/1200/800?random=1",
-  services: "https://picsum.photos/1200/800?random=2",
-  features: "https://picsum.photos/1200/800?random=3",
-  testimonial: "https://picsum.photos/1200/800?random=4",
-  cta: "https://picsum.photos/1200/800?random=5",
-  footer: "https://picsum.photos/1200/800?random=6",
-  columnDefault: "https://picsum.photos/1200/800?random=7"
-};
+async function generateLayout(prompt) {
+  const apiUrl = 'http://127.0.0.1:5000/api/blueprint/generate';
 
-/**
- * API CALL TO WORDPRESS AJAX ROUTER
- */
-async function generateLayout(prompt, ajaxUrl) {
-  const formData = new URLSearchParams();
-  formData.append('action', 'aib_generate_layout');
-  formData.append('prompt', prompt);
-  formData.append('nonce', window.aibSettings?.nonce || '');
-
-  const res = await fetch(ajaxUrl, {
+  const res = await fetch(apiUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: formData.toString(),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt }),
   });
 
   if (!res.ok) {
-    // Try to get error body for better message
     let errorText = '';
-    try {
-      errorText = await res.text();
-    } catch {
-      errorText = '';
-    }
+    try { errorText = await res.text(); } catch {}
     throw new Error(`HTTP ${res.status}: ${errorText || ''}`);
   }
 
-  const text = await res.text();
-
-  try {
-    return JSON.parse(text);
-  } catch (e) {
-    throw new Error(`Invalid server response format: ${text.slice(0, 200)}`);
-  }
+  const data = await res.json();
+  return data;
 }
 
-/**
- * 🧠 RECURSIVE BLOCK RENDERER
- * Processes WordPress layout hierarchies while respecting dynamic styling guidelines.
- */
-function renderBlock(block, key = '0', colors = {}) {
-  if (!block || typeof block !== 'object') return null;
-
-  const attributes = block.attributes || {};
-  const rawType = String(block.type || '').toLowerCase().trim();
-
-  const section = attributes.section || "";
-
-  const inner = Array.isArray(block.innerBlocks)
-    ? block.innerBlocks.filter(Boolean)
-    : [];
-
-  /**
-   * IMAGE RESOLVER
-   * Uses picsum instead of deprecated source.unsplash.com
-   */
-  const resolveImage = (keyword, fallback = "ecommerce") => {
-    if (!keyword) {
-      return `https://picsum.photos/1200/800?random=${Math.floor(Math.random() * 1e6)}`;
-    }
-
-    if (keyword.startsWith("http")) {
-      // If it's already the Node-provided URL, use it directly
-      return keyword;
-    }
-
-    // Use picsum instead of unsplash source
-    return `https://picsum.photos/1200/800?random=${Math.floor(Math.random() * 1e6)}`;
-  };
-
-  /**
-   * DESIGN TOKENS
-   */
-  const designStyle = {
-    borderRadius:
-      attributes.borderRadius || "24px",
-
-    padding:
-      attributes.padding || "60px",
-
-    boxShadow:
-      attributes.shadow === "large"
-        ? "0 25px 50px rgba(0,0,0,.15)"
-        : attributes.shadow === "medium"
-          ? "0 15px 30px rgba(0,0,0,.10)"
-          : "0 5px 15px rgba(0,0,0,.05)",
-
-    background:
-      attributes.backgroundStyle === "gradient"
-        ? `linear-gradient(
-            135deg,
-            ${attributes.gradient?.from || "#2563eb"},
-            ${attributes.gradient?.to || "#60a5fa"}
-          )`
-        : colors.background || "#fff"
-  };
-
-  /**
-   * HERO SECTION
-   */
-  if (
-    section === "hero" ||
-    rawType.includes("hero")
-  ) {
-
-    return (
-      <section
-        key={key}
-        style={{
-          ...designStyle,
-          minHeight:"500px",
-          color:"#fff",
-          position:"relative",
-          overflow:"hidden",
-          marginBottom:"40px"
-        }}
-      >
-
-        <div
-          style={{
-            position:"absolute",
-            inset:0,
-            background:
-              "linear-gradient(90deg,rgba(0,0,0,.55),transparent)"
-          }}
-        />
-
-        <div
-          style={{
-            position:"relative",
-            zIndex:2,
-            maxWidth:"700px"
-          }}
-        >
-
-          {attributes.badge && (
-            <span
-              style={{
-                background:"#fff",
-                color:"#2563eb",
-                padding:"8px 16px",
-                borderRadius:"30px",
-                fontWeight:700
-              }}
-            >
-              {attributes.badge}
-            </span>
-          )}
-
-          <h1
-            style={{
-              fontSize:"56px",
-              margin:"20px 0",
-              fontWeight:800
-            }}
-          >
-            {attributes.content ||
-             attributes.text ||
-             "Premium Collection"}
-          </h1>
-
-
-          {inner.map((child,i)=>
-            renderBlock(
-              child,
-              `${key}-${i}`,
-              colors
-            )
-          )}
-
-
-        </div>
-
-      </section>
-    );
-  }
-
-
-  /**
-   * PRODUCT GRID
-   */
-  if (
-    section === "product-grid" ||
-    section === "new-arrivals" ||
-    rawType.includes("product")
-  ){
-
-    return (
-      <section
-        key={key}
-        style={{
-          marginBottom:"50px"
-        }}
-      >
-
-        <h2>
-          {attributes.title ||
-           attributes.content ||
-           "Featured Products"}
-        </h2>
-
-        <div
-          style={{
-            display:"grid",
-            gridTemplateColumns:
-              "repeat(auto-fit,minmax(240px,1fr))",
-            gap:"24px"
-          }}
-        >
-
-        {
-          inner.length
-          ?
-          inner.map((product,i)=>
-            renderBlock(
-              product,
-              `${key}-${i}`,
-              colors
-            )
-          )
-
-          :
-
-          [1,2,3,4].map(i=>
-
-            <div
-              key={i}
-              style={{
-                background:"#fff",
-                borderRadius:"20px",
-                boxShadow:
-                  "0 10px 30px rgba(0,0,0,.08)",
-                overflow:"hidden"
-              }}
-            >
-
-              <img
-                src={resolveImage("product")}
-                style={{
-                  width:"100%",
-                  height:"220px",
-                  objectFit:"cover"
-                }}
-              />
-
-              <div style={{padding:"20px"}}>
-                <h3>
-                  Premium Product
-                </h3>
-
-                <strong>
-                  $99
-                </strong>
-
-              </div>
-
-            </div>
-
-          )
-        }
-
-        </div>
-
-      </section>
-    );
-  }
-
-
-  /**
-   * CATEGORY GRID
-   */
-  if (
-    section === "features" ||
-    section === "featured-categories"
-  ){
-
-    return (
-
-      <section
-        key={key}
-        style={{
-          padding:"40px 0"
-        }}
-      >
-
-      <div
-        style={{
-          display:"grid",
-          gridTemplateColumns:
-          "repeat(auto-fit,minmax(220px,1fr))",
-          gap:"24px"
-        }}
-      >
-
-      {
-        inner.map((item,i)=>
-
-          <div
-            key={i}
-            style={{
-              padding:"30px",
-              borderRadius:"24px",
-              background:"#f8fafc",
-              textAlign:"center",
-              boxShadow:
-              "0 10px 30px rgba(0,0,0,.05)"
-            }}
-          >
-
-            <img
-              src={resolveImage(
-                item.attributes?.image ||
-                "category"
-              )}
-              style={{
-                width:"100%",
-                height:"160px",
-                objectFit:"cover",
-                borderRadius:"16px"
-              }}
-            />
-
-            <h3>
-              {item.attributes?.content ||
-               "Category"}
-            </h3>
-
-          </div>
-
-        )
-      }
-
-      </div>
-
-      </section>
-    );
-  }
-
-
-  /**
-   * PROMO BANNER
-   */
-  if (
-    section === "promo-banner" ||
-    section === "promotional-banner"
-  ){
-
-    return (
-
-      <section
-        key={key}
-        style={{
-          padding:"50px",
-          borderRadius:"30px",
-          background:
-          "linear-gradient(135deg,#111827,#374151)",
-          color:"#fff",
-          marginBottom:"40px"
-        }}
-      >
-
-        <h2>
-          {attributes.content ||
-           "Special Offer"}
-        </h2>
-
-        {inner.map((child,i)=>
-          renderBlock(
-            child,
-            `${key}-${i}`,
-            colors
-          )
-        )}
-
-      </section>
-
-    );
-  }
-
-
-  /**
-   * NORMAL GUTENBERG BLOCKS
-   */
-  switch(block.type){
-
-    case "core/heading":
-
-      return (
-        <h2 key={key}>
-          {
-          attributes.content ||
-          attributes.text
-          }
-        </h2>
-      );
-
-    case "core/paragraph":
-
-      return (
-        <p key={key}>
-          {
-          attributes.content ||
-          attributes.text
-          }
-        </p>
-      );
-
-    case "core/button":
-
-      return (
-
-
-        <button
-          key={key}
-          style={{
-            padding:"14px 28px",
-            borderRadius:"30px",
-            background:
-            colors.primary || "#2563eb",
-            color:"#fff",
-            border:0,
-            fontWeight:700
-          }}
-        >
-
-        {
-        attributes.text ||
-        "Shop Now"
-        }
-
-        </button>
-
-
-      );
-
-
-    case "core/group":
-
-      return (
-
-
-        <div
-          key={key}
-          style={{
-            ...designStyle,
-            marginBottom:"40px"
-          }}
-        >
-
-        {
-          attributes.image &&
-          typeof attributes.image === "string" &&
-          <img
-            src={resolveImage(attributes.image)}
-            style={{
-              width:"100%",
-              borderRadius:"20px"
-            }}
-          />
-        }
-
-        {
-        inner.map((child,i)=>
-          renderBlock(
-            child,
-            `${key}-${i}`,
-            colors
-          )
-        )
-        }
-
-        </div>
-
-
-      );
-
-    default:
-
-      return null;
-
-  }
-}
-
-/**
- * MAIN APP WITH FLOATING CANVAS MODE
- */
 const AIBlueprintBuilder = () => {
   const [prompt, setPrompt] = useState('');
-  const [layout, setLayout] = useState(null);
+  const [htmlCode, setHtmlCode] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isMaximized, setIsMaximized] = useState(false);
-
-  // Dynamic Theme Extraction mapping logic
-  const theme = layout?.theme || {};
-  const colors = {
-    primary: theme.primaryColor || "#0073aa",
-    secondary: theme.secondaryColor || "#F59E0B",
-    background: theme.backgroundColor || "#FFFFFF",
-    text: theme.textColor || "#111827"
-  };
-
-  const ajaxUrl = window.aibSettings?.ajaxUrl || '/wp-admin/admin-ajax.php';
+  const iframeRef = useRef(null);
 
   const handleGenerate = useCallback(async (e) => {
     e.preventDefault();
@@ -526,82 +36,113 @@ const AIBlueprintBuilder = () => {
     setError(null);
 
     try {
-      const result = await generateLayout(prompt, ajaxUrl);
+      const result = await generateLayout(prompt);
 
-      // Handle both direct { blocks } and { success: true, data: { blocks } }
-      if (result && Array.isArray(result.blocks)) {
-        if (result.blocks.length === 0) {
-          setError("Server returned an empty layout (no blocks). Try a different prompt.");
-          setLayout(null);
-          setLoading(false);
-          return;
-        }
-        setLayout(result);
-      } else if (result && result.success && result.data) {
-        const layoutData =
-          typeof result.data === 'string'
-            ? JSON.parse(result.data)
-            : result.data;
-
-        if (layoutData && Array.isArray(layoutData.blocks)) {
-          if (layoutData.blocks.length === 0) {
-            setError("Server returned an empty layout (no blocks). Try a different prompt.");
-            setLayout(null);
-            setLoading(false);
-            return;
-          }
-          setLayout(layoutData);
-        } else {
-          setError('Invalid layout data structure from server');
-          setLayout(null);
-        }
-      } else {
-        setError(result?.data || 'Generation process failed');
-        setLayout(null);
+      if (!result || !result.code) {
+        setError('No HTML code returned from server');
+        setHtmlCode(null);
+        return;
       }
+
+      setHtmlCode(result.code);
     } catch (err) {
+      console.error("Generate error:", err);
       setError(err.message || 'Connection failed');
-      setLayout(null);
+      setHtmlCode(null);
     } finally {
       setLoading(false);
     }
-  }, [prompt, ajaxUrl]);
+  }, [prompt]);
 
-  // Combined conditional stage panels styling matrices
-  const canvasPanelStyle = isMaximized ? {
-    position: 'fixed',
-    top: '5%',
-    left: '5%',
-    width: '90%',
-    height: '90%',
-    zIndex: 999999,
-    background: '#fff',
-    borderRadius: '16px',
-    boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
-    padding: '30px',
-    boxSizing: 'border-box',
-    display: 'flex',
-    flexDirection: 'column'
-  } : {
-    flex: 1,
-    padding: 24,
-    display: 'flex',
-    flexDirection: 'column'
-  };
+  // Recalculates canvas content viewport heights dynamically with strict null checks
+  const adjustIframeHeight = useCallback(() => {
+    const iframe = iframeRef.current;
+    if (!iframe || !iframe.contentWindow) return;
+
+    try {
+      if (isMaximized) {
+        iframe.style.height = 'calc(85vh - 60px)';
+      } else {
+        // Reset height before reading scrollHeight to capture size decreases
+        iframe.style.height = '500px';
+        const doc = iframe.contentWindow.document;
+        if (doc && doc.body) {
+          const height = doc.body.scrollHeight;
+          iframe.style.height = `${height + 40}px`;
+        }
+      }
+    } catch (e) {
+      console.warn("Could not adjust iframe height yet:", e);
+    }
+  }, [isMaximized]);
+
+  // Handle cross-browser height recalculation events safely
+  useEffect(() => {
+    if (!htmlCode) return;
+    
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+
+    iframe.addEventListener('load', adjustIframeHeight);
+    
+    // Safely delay execution by 50ms to guarantee DOM layout has calculated
+    const timer = setTimeout(adjustIframeHeight, 50);
+
+    return () => {
+      if (iframe) iframe.removeEventListener('load', adjustIframeHeight);
+      clearTimeout(timer);
+    };
+  }, [htmlCode, adjustIframeHeight]);
+
+  const canvasWrapperStyle = isMaximized 
+    ? {
+        position: 'fixed',
+        top: '5%',
+        left: '5%',
+        width: '90vw',
+        height: '85vh',
+        zIndex: 99999,
+        background: '#fff',
+        borderRadius: '12px',
+        boxShadow: '0 20px 40px rgba(0,0,0,0.3)',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+      }
+    : {
+        maxWidth: '1000px',
+        margin: '0 auto',
+        border: '1px solid #ddd',
+        background: '#fff',
+        borderRadius: '12px',
+        overflow: 'hidden',
+        boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
+        display: 'flex',
+        flexDirection: 'column',
+        transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
+      };
 
   return (
-    <div style={{ display: 'flex', height: '85vh', fontFamily: 'sans-serif', background: '#f9f9f9', position: 'relative' }}>
-
+    <div style={{ display: 'flex', height: '85vh', fontFamily: 'sans-serif', background: '#f9f9f9', position: 'relative', width: '100%' }}>
+      
       {isMaximized && (
-        <div
+        <div 
           onClick={() => setIsMaximized(false)}
-          style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.5)', zIndex: 999998, cursor: 'pointer' }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.6)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 99998,
+            transition: 'opacity 0.2s ease'
+          }}
         />
       )}
 
-      {/* SIDEBAR EDIT PANEL */}
-      <div style={{ width: 340, padding: 20, borderRight: '1px solid #ddd', background: '#fff', zIndex: 10 }}>
-        <h2 style={{ fontSize: 20, marginBottom: 20 }}>AI Blueprint Builder</h2>
+      {/* SIDEBAR PANEL */}
+      <div style={{ width: 340, padding: 20, borderRight: '1px solid #ddd', background: '#fff', boxSizing: 'border-box', flexShrink: 0 }}>
+        <h2 style={{ fontSize: 20, marginBottom: 20, marginTop: 0 }}>AI Blueprint Builder</h2>
         <form onSubmit={handleGenerate}>
           <textarea
             value={prompt}
@@ -620,56 +161,80 @@ const AIBlueprintBuilder = () => {
         {error && <div style={{ marginTop: 12, color: '#dc3232', fontSize: 14, fontWeight: '500' }}>{error}</div>}
       </div>
 
-      {/* PREVIEW CANVAS */}
-      <div style={canvasPanelStyle}>
-        {/* ACTION HEADER BAR */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, borderBottom: '1px solid #eee', paddingBottom: 10 }}>
-          <h3 style={{ margin: 0, color: '#23282d' }}>
-            {layout && Array.isArray(layout.blocks) ? `Generated Canvas Plan (${layout.blocks.length} Sections)` : 'Visual Canvas'}
-          </h3>
-
-          {layout && Array.isArray(layout.blocks) && (
-            <button
-              type="button"
-              onClick={() => setIsMaximized(!isMaximized)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 12px',
-                background: '#f0f0f0',
-                border: '1px solid #ccc',
-                borderRadius: '4px',
-                cursor: 'pointer',
-                fontWeight: '600',
-                fontSize: '13px'
-              }}
-            >
-              {isMaximized ? <>🗗 Minimize Canvas</> : <>🗖 Maximize Canvas</>}
-            </button>
-          )}
-        </div>
-
-        {/* INTERMEDIARY DISPLAY CONTROLS */}
-        <div style={{ flex: 1, overflowY: 'auto', paddingRight: isMaximized ? '10px' : '0' }}>
-          {!layout || !Array.isArray(layout.blocks) || layout.blocks.length === 0 ? (
-            error
-              ? <div style={{ color: "#dc3232", textAlign: "center", marginTop: 40 }}>{error}</div>
-              : <div style={{ opacity: 0.5, textAlign: "center", marginTop: 40 }}>
-                  Enter a prompt in the sidebar to generate a live block layout.
-                </div>
-          ) : (
-            <div style={{ maxWidth: isMaximized ? '1200px' : '800px', margin: '0 auto', transition: 'max-width 0.2s ease-in-out' }}>
-              {layout.blocks.map((b, i) => {
-                // Double check individual block structure safety inside loop execution boundaries
-                if (!b || typeof b !== 'object') return null;
-                return renderBlock(b, `root-block-${i}`, colors);
-              })}
+      {/* CANVAS DRAWING AREA */}
+      <div style={{ flex: 1, padding: 24, overflowY: 'auto' }}>
+        {!htmlCode ? (
+          error
+            ? <div style={{ color: "#dc3232", textAlign: "center", marginTop: 40 }}>{error}</div>
+            : <div style={{ opacity: 0.5, textAlign: "center", marginTop: 40 }}>Enter a prompt in the sidebar to generate a live HTML layout.</div>
+        ) : (
+          <div style={canvasWrapperStyle}>
+            
+            {/* TOOLBAR CONTROLS */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '10px 20px',
+              background: '#f1f5f9',
+              borderBottom: '1px solid #e2e8f0',
+              flexShrink: 0
+            }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#64748b' }}>
+                {isMaximized ? 'Immersive Full Preview Mode' : 'Live Canvas Preview'}
+              </span>
+              <button
+                onClick={() => setIsMaximized(!isMaximized)}
+                type="button"
+                title={isMaximized ? "Minimize Canvas" : "Maximize Canvas"}
+                style={{
+                  background: 'none',
+                  cursor: 'pointer',
+                  padding: 6,
+                  borderRadius: 4,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#fff',
+                  border: '1px solid #cbd5e1',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                }}
+              >
+                {isMaximized ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="4 14 10 14 10 20"></polyline>
+                    <polyline points="20 10 14 10 14 4"></polyline>
+                    <line x1="14" y1="10" x2="21" y2="3"></line>
+                    <line x1="10" y1="14" x2="3" y2="21"></line>
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <polyline points="9 21 3 21 3 15"></polyline>
+                    <line x1="21" y1="3" x2="14" y2="10"></line>
+                    <line x1="3" y1="21" x2="10" y2="14"></line>
+                  </svg>
+                )}
+              </button>
             </div>
-          )}
-        </div>
-      </div>
 
+            {/* PREVIEW CONTAINER WINDOW */}
+            <iframe
+              ref={iframeRef}
+              srcDoc={htmlCode}
+              title="Preview Canvas"
+              sandbox="allow-scripts"
+              style={{
+                width: '100%',
+                border: 'none',
+                display: 'block',
+                flex: 1,
+                background: '#fff'
+              }}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 };
