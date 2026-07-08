@@ -2,7 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
 
 async function generateLayout(prompt, siteType) {
-  const apiUrl = 'http://127.0.0';
+  const apiUrl = 'http://127.0.0.1:5000/api/blueprint/generate';
 
   const res = await fetch(apiUrl, {
     method: 'POST',
