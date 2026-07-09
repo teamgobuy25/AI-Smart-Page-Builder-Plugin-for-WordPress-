@@ -1,207 +1,444 @@
-import express from 'express';
-import cors from 'cors';
-import dotenv from 'dotenv';
+/* STAGE 0: REQUIRED IMPORTS */
+import { OpenRouterClient } from 'openrouter'; // or your actual client
 
-dotenv.config();
+/* STAGE 1: ASYNCHRONOUS BACKEND CORE INTEGRATION API COMMUNICATION HUB */
+async function generateLayout(prompt, siteType) {
+  const apiUrl = 'http://127.0.0.1:5000/api/blueprint/generate';
 
-const app = express();
-const PORT = process.env.PORT || 5000;
+  const res = await fetch(apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt, siteType }),
+  });
 
-app.use(cors());
-app.use(express.json());
-
-const apiKey = process.env.OPENROUTER_API_KEY;
-
-function log(type, message, data = null) {
-  const time = new Date().toISOString();
-  const prefix = `[${time}] [${type}]`;
-  if (data) {
-    console.log(prefix, message, JSON.stringify(data, null, 2));
-  } else {
-    console.log(prefix, message);
+  if (!res.ok) {
+    let errorText = '';
+    try { errorText = await res.text(); } catch {}
+    throw new Error(`HTTP ${res.status}: ${errorText || ''}`);
   }
+
+  const data = await res.json();
+  return data;
 }
 
-function buildFallbackHTML() {
-  return `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <title>New Arrivals</title>
-  <style>
-    :root {
-      --bg: #f9f9f9;
-      --text: #111827;
-      --accent: #F59E0B;
-      --card-bg: #ffffff;
-    }
-    .aib-wrapper {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 40px 20px;
-    }
-    .aib-new-arrivals {
-      max-width: 1000px;
-      margin: 0 auto;
-      background: url('https://unsplash.com') center/cover no-repeat;
-      border-radius: 16px;
-      padding: 60px 20px;
-      position: relative;
-    }
-    .aib-new-arrivals::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: rgba(0,0,0,0.35);
-      border-radius: 16px;
-    }
-    .aib-content {
-      position: relative;
-      z-index: 1;
-      text-align: center;
-      color: #fff;
-    }
-    .aib-title {
-      font-size: 36px;
-      margin: 0 0 12px;
-    }
-    .aib-subtitle {
-      font-size: 18px;
-      margin: 0 0 32px;
-      opacity: 0.9;
-    }
-    .aib-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 24px;
-      justify-content: center;
-    }
-    .aib-card {
-      background: var(--card-bg);
-      border-radius: 12px;
-      padding: 16px;
-      text-align: center;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-    }
-    .aib-card:hover {
-      transform: translateY(-4px);
-      box-shadow: 0 8px 16px rgba(0,0,0,0.12);
-    }
-    .aib-card-img {
-      width: 100%;
-      height: 200px;
-      object-fit: cover;
-      border-radius: 8px;
-      margin-bottom: 12px;
-      background: #eee;
-    }
-    .aib-card-title {
-      font-size: 16px;
-      margin: 8px 0 4px;
-      font-weight: 600;
-    }
-    .aib-card-desc {
-      font-size: 13px;
-      margin: 0 0 8px;
-      opacity: 0.8;
-    }
-    .aib-card-price {
-      font-size: 16px;
-      margin: 0;
-      font-weight: 700;
-      color: var(--accent);
-    }
-  </style>
-</head>
-<body>
-<div class="aib-wrapper">
-  <section class="aib-new-arrivals">
-    <div class="aib-content">
-      <h1 class="aib-title">New Arrivals</h1>
-      <p class="aib-subtitle">Discover our latest designs</p>
 
-      <div class="aib-grid">
-        <div class="aib-card">
-          <img class="aib-card-img" src="https://unsplash.com" alt="Premium Item" />
-          <p class="aib-card-title">Premium Release</p>
-          <p class="aib-card-desc">Comfortable and stylish design.</p>
-          <p class="aib-card-price">$99</p>
-        </div>
-        <div class="aib-card">
-          <img class="aib-card-img" src="https://unsplash.com" alt="Elite Model" />
-          <p class="aib-card-title">Elite Model</p>
-          <p class="aib-card-desc">Perfect for everyday layout versatility.</p>
-          <p class="aib-card-price">$109</p>
-        </div>
-      </div>
-    </div>
-  </section>
-</div>
-</body>
-</html>
-  `.trim();
+/* STAGE 2: ILLUSTRATION ASSET LIBRARY */
+const illustrationUrls = [
+  'https://assets.iconscout.com/illustration/thumb/103074/103074_1.png',
+  'https://assets.iconscout.com/illustration/thumb/103074/103074_2.png',
+  'https://assets.iconscout.com/illustration/thumb/103074/103074_3.png',
+  'https://cdn.pixabay.com/photo/2016/11/22/19/09/53/66334_pig.jpg',
+  'https://cdn.pixabay.com/photo/2017/04/10/15/49/2190042_pig.jpg',
+  'https://images.rawpixel.com/image_800/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTA0L2pvYjY4Ni0yNTMteC5qcGc.jpg'
+];
+
+
+/* Helper to pick hero + 4 cards for a given request */
+function buildIllustrationAssets() {
+  // Simple fixed rotation: use first 5 for hero + 4 cards
+  // You can randomize or shuffle if desired.
+  const heroUrl = illustrationUrls[0];
+  const cardUrls = [
+    illustrationUrls[1],
+    illustrationUrls[2],
+    illustrationUrls[3],
+    illustrationUrls[4]
+  ];
+
+  return {
+    hero: heroUrl,
+    cards: cardUrls
+  };
 }
 
-app.post('/api/blueprint/generate', async (req, res) => {
-  const start = Date.now();
-  const { prompt } = req.body;
 
-  log("REQUEST", "Incoming prompt", { prompt });
+/* STAGE 3: MODULAR INDUSTRY STANDARD DESIGN RULES SWITCH DICTIONARY */
+const systemTemplates = {
+  landing: (p, a) =>
+    [
+      "Generate a complete HTML + CSS single-product landing page as a single string.",
+      "Return ONLY valid HTML with embedded CSS inside a <style> block. No markdown, no explanations.",
+      "",
+      "Structural requirements:",
+      "- Navigation Header:",
+      "  - Use a .brand-logo wrapper with an inline SVG logo placeholder on the left and an <a> title 'LandingPage' next to it.",
+      "  - Every menu link and button must be an explicit <a> tag.",
+      "- Hero Banner:",
+      "  - Use a .aib-hero-bg container with an illustration image:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Hero illustration\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Central title, short description, and 2 distinct CTA <a> buttons.",
+      "- Product Feature Showcase:",
+      "  - Responsive horizontal rows alternating text columns and graphic blocks.",
+      "  - All graphic/image blocks must use illustration images:",
+      `    <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Feature\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Feature\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Feature\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Feature\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "- Testimonials Grid:",
+      "  - Minimalist rows with review text and author details.",
+      "- Location Map:",
+      "  - Embed an OpenStreetMap <iframe> directly.",
+      "- Footer:",
+      "  - Clean multi-column layout with copyright row.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
 
-  if (!prompt) return res.status(400).json({ error: "Missing prompt" });
-  if (!apiKey) return res.status(500).json({ error: "Missing OPENROUTER_API_KEY" });
+  ecommerce: (p, a) =>
+    [
+      "Generate a complete HTML + CSS retail e-commerce shop landing page as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Logo/brand, nav menu, search bar, cart/wishlist/user icons, hero banner, CTA button, promo banner, category grid, featured products, new arrivals, best sellers, testimonials, trust badges, newsletter form, footer.",
+      "",
+      "Guidelines:",
+      "- Navigation Header:",
+      "  - Use .brand-logo with SVG logo and <a> title 'ECommerce'.",
+      "  - All links/buttons as <a> tags.",
+      "- Hero Banner:",
+      "  - Use a .aib-hero-bg container with an illustration image:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Hero illustration\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Split layout with shop context and CTA.",
+      "- Product Grid:",
+      "  - Exactly 4 columns of product cards.",
+      "  - For each card image, use an illustration:",
+      `    Card 1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    Card 2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    Card 3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    Card 4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "  - Each card has title, price, and <a> add-to-cart button.",
+      "- Testimonials:",
+      "  - Grid of review blocks with star ratings.",
+      "- Location Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - Multi-column retail links, payment icons, newsletter.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
 
-  const endpoint = "https://openrouter.ai/api/v1/chat/completions";
+  shopfront: (p, a) =>
+    [
+      "Generate a high-end retail catalog HTML + CSS shop front as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Header (logo, nav, search, cart, hamburger), hero billboard, 16 product grid cards, testimonials, store map, footer.",
+      "",
+      "Guidelines:",
+      "- Navigation Header:",
+      "  - Use .brand-logo with SVG logo and nav links (New Releases, Trending, Account).",
+      "  - Filter is NOT a menu link; use a FontAwesome icon that opens a dropdown with 7 filter options.",
+      "  - Dropdown floats above hero section.",
+      "  - All links/buttons as <a> tags.",
+      "- Hero Billboard:",
+      "  - Use a .aib-hero-bg container with an illustration image:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Hero illustration\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Full-canvas editorial layout.",
+      "- Product Grid:",
+      "  - Exactly 16 responsive cards.",
+      "  - For each product image, use an illustration (repeat the same 4 images multiple times to reach 16):",
+      `    1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    5: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    6: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    7: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    8: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    9: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `   10: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `   11: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `   12: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `   13: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `   14: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `   15: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `   16: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "  - Each card: image, title, price, badges ('Exclusive', 'Limited'), quick-view <a>.",
+      "- Testimonials:",
+      "  - Multi-column review section.",
+      "- Store Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - 4-column structured footer.",
+      "- Use FontAwesome icons for all icons.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
 
- 
+  productpage: (p, a) =>
+    [
+      "Generate a high-conversion e-commerce product page HTML + CSS as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Header (breadcrumbs, nav, logo), product workspace (image + details), thumbnails, reviews, store map, footer.",
+      "",
+      "Guidelines:",
+      "- Navigation Header:",
+      "  - Use .brand-logo with SVG logo and breadcrumbs.",
+      "  - All links/buttons as <a> tags.",
+      "- Product Workspace:",
+      "  - Left: large product image container with .aib-hero-bg that uses an illustration:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Product hero\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Right: title, price, star rating, size selectors (<a> items), tabs (Description, Specs, Shipping), bold 'Add to Cart' <a> button.",
+      "- Thumbnails:",
+      "  - Exactly 4 close-up images, each using an illustration:",
+      `    1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Detail\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Detail\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Detail\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Detail\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "- Reviews:",
+      "  - Structured review cards.",
+      "- Store Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - Corporate multi-column footer.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
+
+  dashboard: (p, a) =>
+    [
+      "Generate a product management & inventory dashboard HTML + CSS as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Admin header (logo, nav), metrics grid, stock alert, upload form, inventory table (4 rows), logistics map, footer.",
+      "",
+      "Guidelines:",
+      "- Admin Header:",
+      "  - Use .brand-logo with SVG logo and <a> title 'AdminInventory'.",
+      "  - Nav: Overview, Products, Orders, Stock Audits, Settings.",
+      "  - All links/buttons as <a> tags.",
+      "- Hero Analytics Banner:",
+      "  - Use a .aib-hero-bg container with an illustration:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Analytics hero\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Show total stock value.",
+      "- Inventory Table:",
+      "  - Exactly 4 item rows with:",
+      "    - Thumbnail images using illustrations:",
+      `      1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Item\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `      2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Item\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `      3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Item\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `      4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Item\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "    - Variety, sizes, weight (e.g. 1.25 kg), inventory metrics.",
+      "    - Management <a> action buttons.",
+      "- Logistics Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - Metadata row with status and timestamp.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
+
+  hotel: (p, a) =>
+    [
+      "Generate a luxury hotel & resort landing HTML + CSS as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Header (logo, nav, Book Now), hero with booking form, room grid (4 rooms), testimonials, map, footer.",
+      "",
+      "Guidelines:",
+      "- Navigation Header:",
+      "  - Use .brand-logo with SVG logo and <a> title 'LuxuryResort'.",
+      "  - All links/buttons as <a> tags.",
+      "- Hero:",
+      "  - Use a .aib-hero-bg container with an illustration:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Hotel hero\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Overlay booking form with date inputs and Book <a> button.",
+      "- Room Grid:",
+      "  - Exactly 4 room cards, each with an image using an illustration:",
+      `    1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Room\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Room\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Room\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Room\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "  - Each: image, description, price/night, bed info, Book <a>.",
+      "- Testimonials:",
+      "  - Guest review grid with avatars and stars.",
+      "- Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - Multi-column quick links.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
+
+  school: (p, a) =>
+    [
+      "Generate an academic portal & school homepage HTML + CSS as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Header (logo, nav, portal login), hero, 4 academic program cards, testimonials, map, footer.",
+      "",
+      "Guidelines:",
+      "- Header Nav:",
+      "  - Use .brand-logo with SVG logo and <a> title 'AcademyPortal'.",
+      "  - All links as <a> tags.",
+      "- Hero:",
+      "  - Use a .aib-hero-bg container with an illustration:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"School hero\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Academic heading, short text, Apply <a> button.",
+      "- Program Grid:",
+      "  - Exactly 4 cards, each with an image using an illustration:",
+      `    1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Program\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Program\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Program\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Program\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "  - Each: image, title, short description.",
+      "- Testimonials:",
+      "  - Parent/student feedback grid.",
+      "- Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - Dark academic footer with resources.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
+
+  hospital: (p, a) =>
+    [
+      "Generate a clinical hospital & medical services landing HTML + CSS as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Header (logo, emergency banner, nav), hero, 4 service cards, testimonials, map, footer.",
+      "",
+      "Guidelines:",
+      "- Header Nav:",
+      "  - Use .brand-logo with SVG logo and <a> title 'HealthClinic'.",
+      "  - All links as <a> tags.",
+      "- Hero:",
+      "  - Use a .aib-hero-bg container with an illustration:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Hospital hero\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Clear medical heading, service subheaders, Book Appointment <a>.",
+      "- Services Grid:",
+      "  - Exactly 4 cards, each with an image using an illustration:",
+      `    1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Service\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Service\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Service\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Service\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "  - Each: image, title, short description.",
+      "- Testimonials:",
+      "  - Patient recovery feedback grid.",
+      "- Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - Corporate light footer with support rows.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
+
+  bank: (p, a) =>
+    [
+      "Generate a secure banking & fintech landing HTML + CSS as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Header (logo, nav, login, Open Account), hero, 4 product cards, testimonials, map, footer.",
+      "",
+      "Guidelines:",
+      "- Header Nav:",
+      "  - Use .brand-logo with SVG logo and <a> title 'ApexBank'.",
+      "  - All links as <a> tags.",
+      "- Hero:",
+      "  - Use a .aib-hero-bg container with an illustration:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Bank hero\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Premium security aesthetic, product CTA <a>.",
+      "- Product Grid:",
+      "  - Exactly 4 cards, each with an image using an illustration:",
+      `    1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Product\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "  - Each: image, title, short description.",
+      "- Testimonials:",
+      "  - Client review grid with verification markers.",
+      "- Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - Dark secure footer with legal links.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n"),
+
+  simple: (p, a) =>
+    [
+      "Generate a minimalist single-page HTML + CSS layout as a single string.",
+      "Return ONLY valid HTML with embedded CSS. No markdown, no explanations.",
+      "",
+      "Must include:",
+      "Header (optional logo, nav), hero, 4 content blocks, testimonials, map, footer.",
+      "",
+      "Guidelines:",
+      "- Header Nav:",
+      "  - Optional .brand-logo with .aib-logo-title and <a> title 'SimplePage'.",
+      "  - All links as <a> tags.",
+      "- Hero:",
+      "  - Use a .aib-hero-bg container with an illustration:",
+      `    <div class=\"aib-hero-bg\">`,
+      `      <img src=\"${a.hero}\" alt=\"Simple hero\" style=\"width:100%;height:auto;object-fit:cover;\" />`,
+      `    </div>`,
+      "  - Simple heading and short text.",
+      "- Content Grid:",
+      "  - Exactly 4 columns, each with an image using an illustration:",
+      `    1: <div class=\"aib-card-img\"><img src=\"${a.cards[0]}\" alt=\"Content\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    2: <div class=\"aib-card-img\"><img src=\"${a.cards[1]}\" alt=\"Content\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    3: <div class=\"aib-card-img\"><img src=\"${a.cards[2]}\" alt=\"Content\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      `    4: <div class=\"aib-card-img\"><img src=\"${a.cards[3]}\" alt=\"Content\" style=\"width:100%;height:auto;object-fit:cover;\" /></div>`,
+      "  - Clean layout elements.",
+      "- Testimonials:",
+      "  - 3 simple review rows.",
+      "- Map:",
+      "  - OpenStreetMap <iframe>.",
+      "- Footer:",
+      "  - Single row copyright notice.",
+      "",
+      `Developer modifiers: "${p}"`
+    ].join("\n")
+};
 
 
+/* STAGE 4: API ROUTER FOR BLUEPRINT GENERATION */
+export async function handleBlueprintGenerate(req, res) {
+  const { prompt, siteType } = req.body;
 
-    const systemPrompt = [
-    "You generate a complete HTML + CSS landing page for a premium frontend UI based on a user description.",
-    "Return ONLY a single string containing valid HTML with embedded CSS (inside a <style> tag).",
-    "Do NOT include explanations, markdown, or code fences like ```html or ```.",
-    "",
-    "Guidelines:",
-    "- Use a single HTML file with <html>, <head>, <body>, a <style> block, and a main container with class 'aib-wrapper'.",
-    "",
-    "- CRITICAL IMAGE REQUIREMENT (NO EXTERNAL URLS):",
-    "  - You MUST NOT use external image URLs (like unsplash, picsum, or loremflickr). They break frequently.",
-    "  - Instead, for EVERY image, background banner, or user avatar, you MUST write a clean, semantic inline SVG block embedded directly in the HTML markup (e.g., <svg width=\"100%\" height=\"300\" viewBox=\"0 0 400 300\" class=\"aib-card-img\"><rect width=\"100%\" height=\"100%\" fill=\"#e2e8f0\"/><text x=\"50%\" y=\"50%\" dominant-baseline=\"middle\" text-anchor=\"middle\" fill=\"#94a3b8\" font-family=\"sans-serif\">Product Image Placeholder</text></svg>).",
-    "  - Ensure the SVGs are fully responsive, look professional, and match the specified layout colors.",
-    "",
-    "- CRITICAL INTERACTIVE TEXT & BUTTON REQUIREMENT:",
-    "  - Every piece of paragraph text, descriptive label, sub-header, and button text MUST be wrapped in its own semantic tag (like <p>, <span>, <h1-h6>, or <a>). Do not leave loose text nodes inside parent containers.",
-    "  - Render all structural action buttons explicitly as <a> anchor elements stylized to look like buttons (e.g., <a href=\"#\" class=\"cta-btn\">Shop Now</a>).",
-    "",
-    "- Section 1: Navigation Header with explicit <a> tag link menu clusters.",
-    "- Section 2: Hero Section",
-    "  - Full-width or large banner layout using an aesthetic background image.",
-    "  - For the background image src, you MUST use a lightweight web-optimized keyword URL. Format: https://loremflickr.com (Ensure width is kept under 1000px and replace THEME with a single descriptive english noun based on the user request like 'shoes', 'plants', 'resort').",
-    "  - High-impact header text (H1 Title), a compelling subtitle description paragraph, and an action container",
-    "  - Action container must have at least 2 CTA buttons rendered explicitly as <a> elements designed to look like buttons: primary (solid bold accent color) and secondary (outlined/ghost style)",
-    // "- Section 2: Full-width Hero section with high-impact typography elements, structured background SVG design, and <a> tag action buttons.",
-    "- Section 3: 'New Arrivals' Showcase containing a responsive grid of exactly 4 stylized product item blocks featuring card wrapper tags, placeholder SVGs, text labels, and <a> tag buttons.",
-    "- Section 4: 'Best Sellers' Dynamic Grid showcasing 4 top-selling product categories with alternate inline SVG indicators, names, and <a> tag action links.",
-    "- Section 5: Testimonials Showcase featuring a clean grid layout of 3 customer feedback review block cards with mini-avatar SVG circles, quote strings, and user metadata layers.",
-    "- Section 6: Find Us / Interactive Store Map Location containing store details and a standard OpenStreetMap <iframe> embed frame layout module widget.",
-    "- Section 7: Structural Footer Component with multi-column link clusters using <a> hooks and copyright baseline notices.",
-    "",
-    "- Design & Styling Requirements:",
-    "  - Use premium, modern aesthetics: generous whitespace, elegant typography stacks, rounded corners, transitions, and hover layers.",
-    "  - Ensure flawless responsive breakdown structures using media queries for mobile, tablet, and desktop canvas dimensions.",
-    "",
-    "USER REQUEST:",
-    `"${prompt}"`,
-    "",
-    "Return ONLY the HTML string."
-  ].join("\n");
-
+  if (!siteType || !systemTemplates[siteType]) {
+    return res.status(400).json({ error: 'Invalid siteType' });
+  }
 
   try {
+    // Build illustration assets
+    const a = buildIllustrationAssets();
+
+    // Generate system prompt
+    const systemPrompt = systemTemplates[siteType](prompt, a);
+
+    // Call your AI API (example using fetch):
+    const endpoint = 'https://api.openrouter.com/v1/chat/completions';
+    const apiKey = process.env.OPENROUTER_API_KEY;
+
     const response = await fetch(endpoint, {
       method: "POST",
       headers: {
@@ -211,47 +448,26 @@ app.post('/api/blueprint/generate', async (req, res) => {
       body: JSON.stringify({
         model: "openrouter/auto",
         messages: [{ role: "user", content: systemPrompt }],
-        temperature: 0.5
+        temperature: 0.5,
+        max_tokens: 8000
       })
     });
 
-    const responseText = await response.text();
-
     if (!response.ok) {
-      log("UPSTREAM_ERROR", "OpenRouter failed", { status: response.status, body: responseText });
-      return res.status(500).json({ error: `OpenRouter failed with status (${response.status})` });
+      const errText = await response.text();
+      return res.status(500).json({ error: `AI API error: ${errText}` });
     }
 
-    let code = "";
-    try {
-      const data = JSON.parse(responseText);
-      code = data.choices[0]?.message?.content || "";
-    } catch (err) {
-      log("PARSING_ERROR", "Invalid JSON format returned from OpenRouter", { text: responseText.substring(0, 150) });
-      return res.json({ code: buildFallbackHTML() });
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || '';
+
+    if (!content) {
+      return res.status(500).json({ error: 'No content returned from AI' });
     }
 
-    // Isolate pure HTML from any potential text or wrappers
-    const htmlMatch = code.match(/<html[\s\S]*<\/html>/i) || code.match(/<!DOCTYPE[\s\S]*<\/html>/i);
-    if (htmlMatch) {
-      code = htmlMatch[0];
-    } else {
-      code = code.replace(/```html|```/gi, "").trim();
-    }
-
-    log("SUCCESS", "HTML with Map & Testimonials generated successfully", {
-      codeLength: code.length,
-      duration: `${Date.now() - start}ms`
-    });
-
-    return res.json({ code });
-
+    return res.json({ code: content });
   } catch (err) {
-    log("FATAL", "Unhandled server error loop context", { message: err.message });
-    return res.json({ code: buildFallbackHTML() });
+    console.error('Blueprint generation error:', err);
+    return res.status(500).json({ error: err.message || 'Internal server error' });
   }
-});
-
-app.listen(PORT, '0.0.0.0', () => {
-  log("START", `Server engine running on port ${PORT}`);
-});
+}
