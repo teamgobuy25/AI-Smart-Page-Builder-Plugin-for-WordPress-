@@ -9,24 +9,44 @@ library.add(fas);
 // Then render your app as usual
 // ReactDOM.createRoot(root).render(<App />);
 /* STAGE 1: ASYNCHRONOUS BACKEND CORE INTEGRATION API COMMUNICATION HUB */
+
+
 async function generateLayout(prompt, siteType) {
-  const apiUrl = 'http://127.0.0.1:5000/api/blueprint/generate';
+  // ✅ Use WordPress AJAX endpoint from localized script
+  const apiUrl = window.aibSettings?.ajaxUrl || '/wp-admin/admin-ajax.php';
+  
+  // ✅ Use FormData for WordPress AJAX compatibility
+  const formData = new FormData();
+  formData.append('action', 'aib_generate_layout');
+  formData.append('nonce', window.aibSettings?.nonce || '');
+  formData.append('prompt', prompt);
+  formData.append('siteType', siteType);
 
   const res = await fetch(apiUrl, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt, siteType }),
+    body: formData,
   });
 
   if (!res.ok) {
     let errorText = '';
-    try { errorText = await res.text(); } catch {}
-    throw new Error(`HTTP ${res.status}: ${errorText || ''}`);
+    try { 
+      const errorData = await res.json();
+      errorText = errorData.data || errorText;
+    } catch {}
+    throw new Error(`HTTP ${res.status}: ${errorText || 'Request failed'}`);
   }
 
   const data = await res.json();
-  return data;
+  
+  // ✅ WordPress AJAX wraps response in { success: true, data: {...} }
+  if (!data.success) {
+    throw new Error(data.data || 'Generation failed');
+  }
+  
+  return data.data; // Return the actual response data
 }
+
+
 
 const AIBlueprintBuilder = () => {
   const [prompt, setPrompt] = useState('');
